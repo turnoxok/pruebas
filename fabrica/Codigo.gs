@@ -276,7 +276,7 @@ function gh_(metodo, ruta, cuerpo) {
   var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   return { code: r.getResponseCode(), json: j };
 }
-var EXEC_URL = 'https://script.google.com/macros/s/AKfycbyTcTreVN0lQHTxzxbIEGoyF7g7UCDmAZekwLk_10tdAQSR3SbHWt-_bg1wr3ueZ9VK/exec';
+var EXEC_URL = 'https://script.google.com/macros/s/AKfycbzN2sshujVZa6Y4HN8LSQksNy6CQ3kcjrSvMArz2VnV684rsWVy0B343MP18ZHaYwY/exec';
 function claveNueva_() { var abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = ''; for (var i = 0; i < 12; i++) o += abc.charAt(Math.floor(Math.random() * abc.length)); return o; }
 var PC_QUITAR = /^(admin\/|crear\/|fabrica\/|herramientas\/|CLAUDE\.md$|CNAME$|\.gitignore$)/;
 function pasarCliente_(b) {

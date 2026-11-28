@@ -3,7 +3,7 @@
    Si tuweeb marca la web como suspendida (desde el admin), tapa la página con un cartel. Si no hay conexión con tuweeb, la web sigue funcionando normal. */
 (function(){
 var s=document.currentScript,id=s&&s.getAttribute('data-id');if(!/^[a-z0-9][a-z0-9-]{2,29}$/.test(id||''))return;
-var F='https://script.google.com/macros/s/AKfycbyTcTreVN0lQHTxzxbIEGoyF7g7UCDmAZekwLk_10tdAQSR3SbHWt-_bg1wr3ueZ9VK/exec',K='tuweeb-susp:'+id;
+var F='https://script.google.com/macros/s/AKfycbzN2sshujVZa6Y4HN8LSQksNy6CQ3kcjrSvMArz2VnV684rsWVy0B343MP18ZHaYwY/exec',K='tuweeb-susp:'+id;
 var ON=false;function cartel(on){ON=on;var e=document.getElementById('tuweeb-susp');if(!on){if(e)e.remove();document.documentElement.style.overflow='';return}
   if(e)return;var mk=function(){if(!ON||document.getElementById('tuweeb-susp'))return;var d=document.createElement('div');d.id='tuweeb-susp';d.setAttribute('role','alert');
     d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(#2b1c44,#1a1026);color:#fbf9ff;font:600 16px Montserrat,system-ui,sans-serif';

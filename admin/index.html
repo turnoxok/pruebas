@@ -46,7 +46,7 @@ details.acc .card>h3.sec:first-child{display:none}
 <div id="app"></div>
 <script>
 (function(){
-var F="https://script.google.com/macros/s/AKfycbyTcTreVN0lQHTxzxbIEGoyF7g7UCDmAZekwLk_10tdAQSR3SbHWt-_bg1wr3ueZ9VK/exec";
+var F="https://script.google.com/macros/s/AKfycbzN2sshujVZa6Y4HN8LSQksNy6CQ3kcjrSvMArz2VnV684rsWVy0B343MP18ZHaYwY/exec";
 var TK='tuweeb_admin_token',token='';try{token=sessionStorage.getItem(TK)||''}catch(e){}
 var app=document.getElementById('app');
 var money=function(n){return (n<0?'-$':'$')+Math.abs(Math.round(n||0)).toLocaleString('es-AR')};
@@ -73,7 +73,7 @@ function login(msg){
 var SAL=[],TAB='demos',SUB='',ATE='',BUSCA='',VOLVER=null,MAX=60,ABIERTOS={};try{var _f=JSON.parse(sessionStorage.getItem('tw-fil')||'{}');if(_f.t)TAB=_f.t;if(_f.s)SUB=_f.s;if(_f.b)BUSCA=_f.b}catch(e){}
 function guardarFil(){try{sessionStorage.setItem('tw-fil',JSON.stringify({t:TAB,s:SUB,b:BUSCA}))}catch(e){}}
 var MOVIL=window.matchMedia&&matchMedia('(pointer: coarse)').matches;
-function waUrl(s){var t='Sorprendé a tus clientes y obtené más reservas con esta web interactiva en 3D que hicimos con tu logo. Mirá ---> https://demo.tuweeb.com/?d='+s.demo+'\n\nPodes verla desde el celu. Si te gusta, la activás por $149.000, pago único y sin cuotas. El primer año viene todo incluido \u{1F60A}\n\nQueres que cambiemos algo para visualizarlo mejor? Colores, Logo en mejor calidad? \u{1F603} Estamos a tu disposición. \u{1F60C}';return (MOVIL?'whatsapp://send?phone='+s.w+'&text=':'https://web.whatsapp.com/send?phone='+s.w+'&text=')+encodeURIComponent(t)}
+function waUrl(s){var t='Sorprendé a tus clientes y obtené más reservas con esta web interactiva en 3D que hicimos con tu logo. Mirá ---> https://turnoxok.github.io/pruebas/?d='+s.demo+'\n\nPodes verla desde el celu. Si te gusta, la activás por $149.000, pago único y sin cuotas. El primer año viene todo incluido \u{1F60A}\n\nQueres que cambiemos algo para visualizarlo mejor? Colores, Logo en mejor calidad? \u{1F603} Estamos a tu disposición. \u{1F60C}';return (MOVIL?'whatsapp://send?phone='+s.w+'&text=':'https://web.whatsapp.com/send?phone='+s.w+'&text=')+encodeURIComponent(t)}
 function nombrePila(s){var n=String(s.contacto||s.n||'').trim().split(/\s+/)[0]||'';return n}
 function waUrlWeb(s){var n=nombrePila(s),t='¡Hola'+(n?' '+n:'')+'! Te paso el link de tu weeb: '+s.web+' \u{1F60A}';return (MOVIL?'whatsapp://send?phone='+s.w+'&text=':'https://web.whatsapp.com/send?phone='+s.w+'&text=')+encodeURIComponent(t)}
 function marcarEnv(s){s.enviada=new Date().toISOString();if(s.estado==='creada'||s.estado==='enviada'||s.estado==='porvencer')s.estado=(s.dias!=null&&s.dias<=2)?'porvencer':'enviada';try{fetch(F,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'opMarcar',ids:[s.id]})})}catch(e){}}
@@ -150,7 +150,7 @@ function leerArchivo(f,png){return new Promise(function(ok,no){
     var im=new Image();im.onload=function(){var k=Math.min(1,(png?1400:1600)/Math.max(im.width,im.height)),c=document.createElement('canvas'),conserva=png&&f.type==='image/png';c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok({datos:conserva?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.88),tipo:conserva?'image/png':'image/jpeg',nombre:f.name})};
     im.onerror=function(){no(new Error('Esa imagen no se puede leer.'))};im.src=rd.result};
   rd.readAsDataURL(f)})}
-function msgRecordatorio(s){var u='https://demo.tuweeb.com/?d='+s.demo,e='🙂';
+function msgRecordatorio(s){var u='https://turnoxok.github.io/pruebas/?d='+s.demo,e='🙂';
   if(s.estado==='vencida'||!s.demoVivo)return 'Hola! Te escribo por la web interactiva en 3D que armamos con el logo de '+s.n+'. Si te interesa, te armo una nueva para que la veas desde el celu. ¿Te la preparo?';
   return 'Hola! Te recuerdo que la web interactiva en 3D de '+s.n+' vence'+(s.dias>0?' en '+s.dias+(s.dias===1?' día':' días'):' hoy')+': '+u+'\n\nSi te gustó, la activás por $149.000, pago único y sin cuotas. El primer año viene todo incluido '+e+'\n\n¿Querés que cambiemos algo antes de que venza?'}
 function visorGen(cargar){
