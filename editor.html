@@ -13735,6 +13735,7 @@ function App() {
   }, []);
   const [baseOcupado, setBaseOcupado] = useState("");
   const baseControlar = (snap) => {
+    if (window.TEMA && window.TEMA.demo) return "El editor quedó con el logo y los colores de una demo («" + (window.TEMA.nombre || window.TEMA.demo.nombre || "un salón") + "»). Cerrá esta pestaña y entrá de nuevo desde el admin con «3D de las demos».";
     if (!(snap.objects || []).some((o) => o && /logo-slogan[.]svg/.test(o.url || ""))) return "Falta el logo de la plantilla (logo-slogan.svg): es el lugar donde va el logo de cada salón. Volvé a ponerlo antes de guardar.";
     return "";
   };
