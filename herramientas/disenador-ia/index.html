@@ -142,28 +142,29 @@ REEMPLAZOS: qué se pidió que no existe y con qué se armó.
 Usá SOLO piezas del inventario.
 Recordá: sofisticado no es vacío. Varias nubes a distintas alturas, arbustos redondos agrupados, discos de colores en el piso, plataformas a distintos niveles y juegos al fondo. Los juegos grandes en colores vivos; el blanco solo para plataformas y respiro. Nunca piso gris liso y vacío.`;
 
-const FORMATO_ESCENA=`PASO 4 · CONSTRUIR. Ahora vos mismo armás la escena en el editor, pieza por pieza, para que quede igual a TU boceto aprobado (adjunto). Respondé SOLO con un JSON válido, sin texto antes ni después, con este formato:
+const FORMATO_ESCENA=`PASO 4 · CONSTRUIR DE CERO. Olvidate del inventario de piezas: el editor está VACÍO. Solo existen la nena, el nene (los personajes 3D que ya viste) y el logo (el SVG que ya viste). Todo lo demás lo dibujás VOS, pieza por pieza, en SVG, y el editor le da volumen. Así queda igual a TU boceto aprobado (adjunto): el arco, los juegos, el piso, las plataformas, los arbustos, las nubes, los adornos, todo.
+Respondé SOLO con un JSON válido, sin texto antes ni después:
 {
  "camara": {"pos":[x,y,z], "mira":[x,y,z], "fov":50},
- "grupos": {
-   "nena": {"x":..,"z":..,"giro":0}, "nene": {"x":..,"z":..,"giro":0},
-   "cartel": {"x":..,"y":..,"z":..,"tamano":2.3,"color":"#ffffff"},
-   "pelotero": {"x":..,"z":..,"giro":0,"colores":{"base":"#..","tubo":"#.."}},
-   "hamacas": {"x":..,"z":..,"giro":0,"colores":{"marco":"#..","asientos":"#.."}},
-   "mesas": {"x":..,"z":..,"giro":0,"colores":{"mesas":"#..","sillas":"#.."}}
- },
- "construcciones": [ {"nombre":"Arco de entrada","x":..,"z":..,"giro":0,"bloques":[["b22",0,0,0,0,"#9977B7"], ...]} ],
- "adornos": [ {"tipo":"esfera|media_esfera|disco|globos","x":..,"y":..,"z":..,"tamano":1,"color":"#.."} ],
- "sacar": ["pelotero"|"hamacas"|"mesas"]
+ "personajes": {"nena":{"x":..,"z":..,"giro":0}, "nene":{"x":..,"z":..,"giro":0}},
+ "logo": {"x":..,"y":..,"z":..,"alto":1.2},
+ "piezas": [
+  {"nombre":"Arco de entrada","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'><path d='...' fill='#9977B7'/></svg>",
+   "volumen":"extruir","alto":4,"profundidad":0.6,"bisel":0.5,"x":0,"y":2,"z":4,"giro":[0,0,0]},
+  {"nombre":"Arbusto","svg":"...","volumen":"girar","alto":0.9,"copias":[[x,y,z,giro],[x,y,z,giro]]}
+ ]
 }
-MEDIDAS DEL MUNDO (metros). Origen = centro de la plataforma blanca principal (redonda, unos 10 m de diámetro, piso en y=0). +x derecha, +y arriba, +z hacia la cámara. Los chicos miden 1,8 m.
-Hoy están así (podés moverlos): nena x-0.9 z7.6 · nene x0.9 z7.6 · cartel redondo con el logo (lleva el logo adentro, siempre) x0 y5.2 z6.4 tamaño 2.3 (= 2,3 m de diámetro) · pelotero (base redonda de 5 m, torre con red y techo; el techo es rosa y no cambia de color) centro x-6.9 z-1.6 · hamacas (marco de 3 m de ancho) x2.2 z-2.2 giro 118 · mesas con sillas y globos x4.2…9 z-2.2…-3.6. "giro" en grados alrededor del eje vertical.
-CONSTRUCCIONES con bloques encastrables: cada bloque es [pieza, x, y, z, giro, color] en una grilla propia de la construcción. x y z en encastres (1 encastre = 0,42 m), y en placas (1 placa = 0,23 m de alto). giro 0..3 (cuartos de vuelta). La construcción se ubica con su centro en (x,z) del mundo.
-Piezas (ancho w × fondo d en encastres, alto h en placas): b24 4×2 h2 · b22 2×2 h2 · b12 2×1 h2 · b14 4×1 h2 · p28 8×2 h1 · p24 4×2 h1 · p12 2×1 h1 · t22 2×2 h1 (tapa lisa) · t12 2×1 h1 · cil 1×1 h3 · cub 1×1 h2 · cun 2×2 h2 (cuña) · tej 4×2 h1 (teja) · mte 2×2 h1 · cab 4×2 h2 (cumbrera) · ven 2×1 h6 (ventana) · pue 2×1 h8 (puerta) · bar 2×1 h6 (baranda) · rue 3×1 h5 (rueda) · arc6 6×2 h10 (arco puerta de 2) · arc8 8×2 h12 (arco puerta de 4) · tun 4×2 h8 (túnel) · tbc 6×4 h9 (tobogán chico) · tbg 12×4 h17 (tobogán grande) · esc 6×4 h10 (escalera) · pis 6×6 h1 (cuarto de círculo).
-Reglas de encastre: ninguna pieza puede ocupar el mismo lugar que otra; toda pieza se apoya en el piso (y=0) o arriba de otra (su y = y de abajo + h de abajo). Para tapar algo con un arco, los pilares tienen que llegar justo a la altura donde arranca el arco.
-ADORNOS: esfera y media_esfera (arbustos) tamaño = diámetro en m; disco = círculo plano en el piso, tamaño = diámetro; globos = racimo de globos.
-Armá TODO lo que se ve en tu boceto: mismas zonas, mismas alturas, mismos colores, mismo encuadre de cámara (vertical de celular). Si algo no se puede, acercalo con lo que hay; no inventes piezas.`;
-const FORMATO_REVISAR=`Te paso cómo quedó en el editor la escena que armaste (primera imagen) y tu boceto aprobado (segunda). Compará con ojo de diseñador: qué falta, qué sobra, qué está en otro lugar, otra altura, otro tamaño u otro color. Después respondé SOLO con el JSON completo corregido, mismo formato que antes.`;
+CÓMO FUNCIONA CADA PIEZA (medidas en metros):
+- "extruir": el dibujo del SVG se ve de frente (mirando hacia -z) y se le da "profundidad" hacia atrás. Sirve para arcos, carteles, paredes, marcos, toboganes de perfil, barandas, nubes, escaleras de perfil.
+- "girar": el SVG es MEDIO perfil: el eje de giro es el borde izquierdo (x=0 del viewBox) y se gira 360° alrededor del eje vertical. Sirve para esferas, medias esferas, cilindros, conos, torres redondas, columnas, pelotero redondo, macetas, copas.
+- "alto": altura real de la pieza en metros (el dibujo se escala para que su alto sea ese). x,y,z = centro de la pieza.
+- "giro": [x,y,z] en grados. Para algo plano en el piso (plataformas, discos, caminos) dibujalo visto desde arriba y usá giro [-90,0,0]: ahí "alto" es lo largo en z y "profundidad" es el espesor.
+- "copias": para repetir la misma pieza en varios lugares ([x,y,z,giro_y] o [x,y,z,giro_y,escala]). Usalo para arbustos, nubes, discos, globos: pesa mucho menos que repetir el SVG.
+- "bisel" 0 a 1: cuánto se redondean los cantos (0.3 a 0.6 da el look de juguete).
+REGLAS DEL SVG: un solo color de relleno por pieza (fill), sin trazos (stroke), sin degradados, sin textos, sin imágenes; formas cerradas, simples y prolijas. Si algo lleva varios colores, son varias piezas (por ejemplo el arco violeta y sus bloques celestes son piezas aparte, una delante de otra).
+MUNDO: piso en y=0, +x derecha, +y arriba, +z hacia la cámara. Los chicos miden 1,8 m. Encuadre vertical de celular (9:16). Que se vea liviano en el celu: unas 40 piezas distintas como máximo; lo repetido va con "copias".
+Dibujá TODO lo que se ve en tu boceto, con sus mismas formas, colores, tamaños y lugares.`;
+const FORMATO_REVISAR=`Te paso cómo quedó en el editor la escena que armaste (primera imagen) y tu boceto aprobado (segunda). Compará con ojo de diseñador: qué falta, qué sobra, qué está en otro lugar, otra altura, otro tamaño u otro color. Después respondé SOLO con el JSON completo corregido, mismo formato que antes (piezas dibujadas en SVG por vos, personajes y logo). Corregí también la forma de los dibujos si no se parecen.`;
 let prevId=null, ultimoPlano='', ultimaImg=null, ultimaEscena='';
 const files={tLogo:[],tPj:[],tIns:[]};
 function add(t,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
