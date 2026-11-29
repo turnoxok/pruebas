@@ -70,10 +70,15 @@ function baseVolver_() {
   var tags = gh_('GET', R + '/git/matching-refs/tags/base-antes-'); if (tags.code !== 200 || !tags.json || !tags.json.length) return { ok: false, mensaje: 'No hay una versión anterior guardada.' };
   var ult = tags.json.map(function (t) { return t.ref; }).sort().pop(), tsha = tags.json.filter(function (t) { return t.ref === ult; })[0].object.sha;
   var cmA = gh_('GET', R + '/git/commits/' + tsha); if (cmA.code !== 200) return { ok: false, mensaje: 'No pude leer la versión anterior.' };
-  var ix = baseLeerArchivo_(R, cmA.json.tree.sha, 'index.html'), ed = baseLeerArchivo_(R, cmA.json.tree.sha, 'editor.html');
+  var ix = baseLeerArchivo_(R, cmA.json.tree.sha, 'index.html'), edA = baseLeerArchivo_(R, cmA.json.tree.sha, 'editor.html');
   var ref = gh_('GET', R + '/git/ref/heads/main'), sha0 = ref.json.object.sha, cm0 = gh_('GET', R + '/git/commits/' + sha0);
+  /* del editor solo vuelve la base (lo que va adentro); el resto del editor queda como está hoy, con sus arreglos */
+  var rx = /(<script id="embedded-project-b64" type="text\/plain">)([^<]*)(<\/script>)/, mA = rx.exec(edA.texto), edH = baseLeerArchivo_(R, cm0.json.tree.sha, 'editor.html');
+  if (!mA || !rx.test(edH.texto)) return { ok: false, mensaje: 'El editor no tiene la forma esperada. No se cambió nada.' };
+  var edNuevo = edH.texto.replace(rx, function (m, a1, c1, d1) { return a1 + mA[2] + d1; });
+  var nbE = gh_('POST', R + '/git/blobs', { content: Utilities.base64Encode(Utilities.newBlob(edNuevo).getBytes()), encoding: 'base64' }); if (nbE.code !== 201) return { ok: false, mensaje: 'No pude preparar el editor (' + nbE.code + '). No se cambió nada.' };
   gh_('POST', R + '/git/refs', { ref: 'refs/tags/base-deshecho-' + Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyyMMdd-HHmmss'), sha: sha0 });
-  baseCommit_(R, sha0, cm0.json.tree.sha, [{ path: 'index.html', mode: '100644', type: 'blob', sha: ix.sha }, { path: 'editor.html', mode: '100644', type: 'blob', sha: ed.sha }], 'Las demos vuelven a la versión anterior');
+  baseCommit_(R, sha0, cm0.json.tree.sha, [{ path: 'index.html', mode: '100644', type: 'blob', sha: ix.sha }, { path: 'editor.html', mode: '100644', type: 'blob', sha: nbE.json.sha }], 'Las demos vuelven a la versión anterior');
   gh_('DELETE', R + '/git/' + ult);
   PropertiesService.getScriptProperties().deleteProperty('basePublicada');
   var m = /(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(ult);
