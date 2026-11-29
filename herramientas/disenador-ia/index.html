@@ -61,6 +61,14 @@ button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line
 
 <section class="center">
 <div class="panel">
+<h2>0 · Imaginar sin límites (en vez de ChatGPT)</h2>
+<p class="note">Una imagen libre para inspirarse: no respeta el inventario. Usa la idea, los colores y los archivos de la izquierda. Si te gusta, mandala como inspiración al boceto real.</p>
+<textarea id="libre" style="min-height:120px"></textarea>
+<div class="row"><button class="sec" id="bLibreTxt">Rearmar el pedido con los datos de la izquierda</button><button id="bLibre">Imaginar</button></div>
+<div class="preview" id="prevLibre" style="min-height:160px;margin-top:10px"><div class="empty">Todavía no hay imagen libre.</div></div>
+<div class="row"><button class="sec" id="bLibreUsar" disabled>Usar como inspiración del boceto real</button><button class="sec" id="bLibreDown" disabled>Guardar imagen</button></div>
+</div>
+<div class="panel">
 <h2>1 · Charlar la idea</h2>
 <div class="chat" id="chat"><div class="msg ai">Contame la idea del salón. Primero armo el plano con piezas reales del editor; recién después dibujo.</div></div>
 <div class="composer"><textarea id="msg" placeholder="Escribí una idea o un cambio…"></textarea><button id="send">Enviar</button></div>
@@ -186,6 +194,32 @@ async function dibujar(extra){
   }catch(e){add('No pude dibujar: '+e.message,'ai');st('')}finally{$('bImg').disabled=false}
 }
 $('bImg').onclick=()=>dibujar('');
+/* 0 · Imaginación libre: conversación aparte (no mezcla con el plano), sin inventario ni capturas del editor. */
+const LIBRE_BASE=`Imagen de referencia de un escenario 3D para la web de un salón de fiestas infantiles que se descubre haciendo scroll: la cámara avanza por un camino de plataformas y va revelando zonas de juego una detrás de otra, con profundidad y recorridos que se pierden hacia atrás.
+Estética de juguete premium y sofisticada: bloques encastrables gigantes, toboganes de plástico, tubos, pelotero, arcos, plataformas flotantes con bordes de color, nubes con volumen y cielo celeste. Plástico liso, cantos redondeados, pocas piezas bien ordenadas, paleta limitada (blanco y gris claro de base, los colores de marca solo en bordes, arcos y detalles), luz de día suave.
+Primer plano: plataforma de entrada con el logo como cartel arriba de un arco, y una nena y un nene animados recibiendo con los brazos abiertos.
+Composición panorámica que invite a recorrer. Sin textos inventados, sin personas reales, sin marcas de agua, sin interfaz.`;
+function armarLibre(){$('libre').value=LIBRE_BASE+`\n\nIdea: ${$('idea').value||'(libre)'}\nColores: ${$('cols').value||'(libres)'}\nTiene que estar / no puede estar: ${$('must').value||'(nada)'}`}
+armarLibre();$('bLibreTxt').onclick=armarLibre;
+let libreId=null,libreImg=null;
+$('bLibre').onclick=async()=>{
+  $('bLibre').disabled=true;st('Imaginando… puede tardar un minuto');
+  try{
+    const cont=[{type:'input_text',text:$('libre').value}];
+    if(files.tLogo.length){cont.push({type:'input_text',text:'LOGO (usar tal cual como cartel, sin redibujar):'});files.tLogo.forEach(u=>cont.push({type:'input_image',image_url:u}))}
+    if(files.tPj.length){cont.push({type:'input_text',text:'PERSONAJES (mantener su aspecto):'});files.tPj.forEach(u=>cont.push({type:'input_image',image_url:u}))}
+    if(files.tIns.length){cont.push({type:'input_text',text:'REFERENCIAS DE ESTILO:'});files.tIns.forEach(u=>cont.push({type:'input_image',image_url:u}))}
+    const body={model:$('mTxt').value.trim(),input:[{role:'user',content:cont}],store:true,tools:[{type:'image_generation',model:$('mImg').value.trim(),size:$('fmt').value}],tool_choice:{type:'image_generation'}};
+    if(libreId)body.previous_response_id=libreId;
+    const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
+    const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));
+    libreId=d.id||libreId;const it=(d.output||[]).find(x=>x.type==='image_generation_call'&&x.result);if(!it)throw new Error('No vino imagen.');
+    libreImg='data:image/png;base64,'+it.result;$('prevLibre').innerHTML='';const im=document.createElement('img');im.src=libreImg;im.alt='Imagen libre';$('prevLibre').appendChild(im);
+    $('bLibreUsar').disabled=false;$('bLibreDown').disabled=false;st('Imagen libre lista. Para cambiarla, editá el pedido y tocá Imaginar de nuevo (recuerda la anterior).');
+  }catch(e){add('No pude imaginar: '+e.message,'ai');st('')}finally{$('bLibre').disabled=false}
+};
+$('bLibreUsar').onclick=async()=>{if(!libreImg)return;const im=new Image();im.onload=()=>{const M=1024,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);files.tIns.push(c.toDataURL('image/jpeg',.85));pintar('tIns');st('Agregada como inspiración del boceto real.')};im.src=libreImg};
+$('bLibreDown').onclick=()=>{if(!libreImg)return;const a=document.createElement('a');a.href=libreImg;a.download='imaginacion-tuweeb.png';a.click()};
 $('bOtra').onclick=()=>dibujar('Hacé otra versión: mismo plano, otra toma de cámara y otra luz del día.');
 $('bDown').onclick=()=>{if(!ultimaImg)return;const a=document.createElement('a');a.href=ultimaImg;a.download='boceto-tuweeb.png';a.click()};
 $('bCopy').onclick=async()=>{if(ultimoPlano){await navigator.clipboard.writeText(ultimoPlano);st('Plano copiado.')}};
