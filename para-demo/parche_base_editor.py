@@ -37,7 +37,7 @@ new = '''  /* Modo base: si hay una base guardada (aunque todavía no esté publ
     if (!BASE_CTX) return;
     baseLlamar("adminBaseLeer").then((d) => {
       if (d && d.existe && d.texto) { restoreProjectState(JSON.parse(d.texto)); setProjectLoaded(true); setTimeout(() => setProjectLoaded(false), 2500); showMsg("Se abrió la base guardada de las demos" + (d.publicada ? "" : " (todavía sin publicar)")); }
-      else showMsg("Es el 3D que hoy tienen las demos. «Guardar base» no cambia nada; «Publicar en las demos» las actualiza.");
+      else showMsg("Es el 3D que hoy tienen las demos. «Guardar» no cambia nada; «Publicar» actualiza todas las demos; «Volver» las deja como estaban antes de la última publicación.");
     }).catch((e) => showMsg(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -52,7 +52,7 @@ new = '''  /* Modo base: si hay una base guardada (aunque todavía no esté publ
     const snap = buildProjectSnapshot(), err = baseControlar(snap); if (err) { showMsg(err); return; }
     setBaseOcupado("guardar");
     baseLlamar("adminBaseGuardar", { texto: JSON.stringify(snap) })
-      .then(() => showMsg("Base guardada. Las demos todavía no cambian: cuando quieras, «Publicar en las demos»."))
+      .then(() => showMsg("Base guardada. Las demos todavía no cambian: cuando quieras, «Publicar»."))
       .catch((e) => showMsg(e.message)).then(() => setBaseOcupado(""));
   };
   const basePublicar = () => {
@@ -79,9 +79,9 @@ new = '''  /* Modo base: si hay una base guardada (aunque todavía no esté publ
 post = rep(post, old, new, 'acciones')
 # 3) botones
 old = '            {FICHA_CTX && <button className="ibtn acc"'
-new = '''            {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 600 }} title="Guarda este 3D como base de las demos (no cambia nada de lo que ven los salones)" disabled={!!baseOcupado} onClick={baseGuardar}>{baseOcupado === "guardar" ? "Guardando…" : "Guardar base"}</button>}
-            {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 600 }} title="Actualiza todas las demos con este 3D" disabled={!!baseOcupado} onClick={basePublicar}>{baseOcupado === "publicar" ? "Publicando…" : "Publicar en las demos"}</button>}
-            {BASE_CTX && <button className="ibtn" style={{ width: "auto", padding: "0 10px", fontSize: 12 }} title="Vuelve las demos a la versión publicada anterior" disabled={!!baseOcupado} onClick={baseVolver}>{baseOcupado === "volver" ? "Volviendo…" : "Volver a la anterior"}</button>}
+new = '''            {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title="Guardar base: guarda este 3D como base de las demos (no cambia nada de lo que ven los salones)" disabled={!!baseOcupado} onClick={baseGuardar}>{baseOcupado === "guardar" ? "…" : "Guardar"}</button>}
+            {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title="Publicar en las demos: actualiza todas las demos con este 3D" disabled={!!baseOcupado} onClick={basePublicar}>{baseOcupado === "publicar" ? "…" : "Publicar"}</button>}
+            {BASE_CTX && <button className="ibtn" style={{ width: "auto", padding: "0 8px", fontSize: 12 }} title="Volver a la anterior: vuelve las demos a la versión publicada anterior" disabled={!!baseOcupado} onClick={baseVolver}>{baseOcupado === "volver" ? "…" : "Volver"}</button>}
             {FICHA_CTX && <button className="ibtn acc"'''
 c = post.count(old)
 if c < 1: raise SystemExit('botones: no encontré el lugar')
