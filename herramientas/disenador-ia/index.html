@@ -38,9 +38,11 @@ button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line
 <main>
 <section class="panel">
 <h2>Conexión</h2>
-<label>Clave de OpenAI</label>
+<div id="fabBox" style="display:none"><div class="status" id="fabEstado" style="margin:0 0 6px"></div>
+<div id="fabClave" style="display:none"><label>Clave de OpenAI (se guarda una sola vez en la fábrica)</label><input id="keyFab" type="password" placeholder="sk-..." autocomplete="off"><div class="row"><button id="bClaveFab">Guardar clave en la fábrica</button></div></div></div>
+<div id="manualBox"><label>Clave de OpenAI</label>
 <input id="key" type="password" placeholder="sk-..." autocomplete="off">
-<div class="warn" style="margin-top:6px">Queda solo en esta pestaña: al cerrarla se borra. No la pegues en ningún otro lado.</div>
+<div class="warn" style="margin-top:6px">Modo manual: la clave queda solo en esta pestaña y se borra al cerrarla. Entrando desde el admin no hace falta.</div></div>
 <label>Modelo de texto</label><input id="mTxt" type="text" value="gpt-6.2-astra">
 <label>Modelo de imagen</label><input id="mImg" type="text" value="gpt-image-2.5-sunburst">
 <h3>El salón</h3>
@@ -143,6 +145,20 @@ let prevId=null, ultimoPlano='', ultimaImg=null;
 const files={tLogo:[],tPj:[],tIns:[]};
 function add(t,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
 function st(t){$('status').textContent=t}
+/* Conexión: entrando desde el admin, todo pasa por la fábrica (la clave queda guardada ahí). Si no, modo manual con la clave en la pestaña. */
+const FAB={api:'',token:''};
+(function(){const m=/[#&]t=([^&]+)/.exec(location.hash);if(m){try{sessionStorage.setItem('tuweeb_admin_token',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}try{FAB.token=sessionStorage.getItem('tuweeb_admin_token')||''}catch(e){}})();
+async function fab(accion,datos){const r=await fetch(FAB.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:accion,token:FAB.token},datos||{}))});const j=await r.json();if(j&&j.sesion)throw new Error('La sesión del admin venció: entrá de nuevo al admin y volvé a abrir Bocetos.');if(!j||!j.ok)throw new Error((j&&j.mensaje)||'No se pudo.');return j.data}
+async function openai(body){
+  if(FAB.api&&FAB.token){const p=await fab('adminIAPedir',{body:JSON.stringify(body)});const t0=Date.now();
+    while(Date.now()-t0<6*60000){await new Promise(r=>setTimeout(r,3000));const v=await fab('adminIAVer',{id:p.id});if(v.status==='completed'){if(v.archivo)window.__ultimoArchivo=v.archivo;return v}}
+    throw new Error('OpenAI tardó demasiado. Probá de nuevo.')}
+  const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));return d}
+async function conectar(){if(!FAB.token)return;try{const c=await fetch('../../crear/config.json').then(r=>r.json());FAB.api=c.fabrica||'';}catch(e){}if(!FAB.api)return;
+  $('fabBox').style.display='';$('manualBox').style.display='none';
+  try{const e=await fab('adminIAEstado');$('fabEstado').textContent=e.configurada?'Conectado a la fábrica: la clave de OpenAI ya está guardada.':'Conectado a la fábrica. Falta guardar la clave de OpenAI (una sola vez).';$('fabClave').style.display=e.configurada?'none':''}catch(x){$('fabEstado').textContent=x.message}}
+conectar();
 function key(){const k=$('key').value.trim();if(!k)throw new Error('Pegá la clave de OpenAI arriba a la izquierda.');return k}
 
 /* Archivos: todo se pasa a PNG/JPG chico (máx. 1024 px). Los SVG se dibujan sobre fondo blanco. */
@@ -164,8 +180,7 @@ async function llamar(texto,{imagen=false,conAdj=false}={}){
   const body={model:$('mTxt').value.trim(),input,store:true};
   if(imagen)body.tools=[{type:'image_generation',model:$('mImg').value.trim(),size:$('fmt').value}],body.tool_choice={type:'image_generation'};
   if(prevId)body.previous_response_id=prevId;
-  const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
-  const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));
+  const d=await openai(body);
   prevId=d.id||prevId;cuenta(d,imagen);
   const tx=[];let img=null;
   for(const it of(d.output||[])){if(it.type==='message')for(const c of(it.content||[]))if(c.type==='output_text')tx.push(c.text);if(it.type==='image_generation_call'&&it.result)img=it.result}
@@ -215,8 +230,7 @@ $('bLibre').onclick=async()=>{
     if(files.tIns.length){cont.push({type:'input_text',text:'REFERENCIAS DE ESTILO:'});files.tIns.forEach(u=>cont.push({type:'input_image',image_url:u}))}
     const body={model:$('mTxt').value.trim(),input:[{role:'user',content:cont}],store:true,tools:[{type:'image_generation',model:$('mImg').value.trim(),size:$('fmt').value}],tool_choice:{type:'image_generation'}};
     if(libreId)body.previous_response_id=libreId;
-    const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
-    const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));
+    const d=await openai(body);
     libreId=d.id||libreId;cuenta(d,true);const it=(d.output||[]).find(x=>x.type==='image_generation_call'&&x.result);if(!it)throw new Error('No vino imagen.');
     libreImg='data:image/png;base64,'+it.result;$('prevLibre').innerHTML='';const im=document.createElement('img');im.src=libreImg;im.alt='Imagen libre';$('prevLibre').appendChild(im);
     $('bLibreUsar').disabled=false;$('bLibreDown').disabled=false;st('Imagen libre lista. Para cambiarla, editá el pedido y tocá Imaginar de nuevo (recuerda la anterior).');
@@ -226,6 +240,9 @@ $('bLibreUsar').onclick=async()=>{if(!libreImg)return;const im=new Image();im.on
 $('bLibreDown').onclick=()=>{if(!libreImg)return;const a=document.createElement('a');a.href=libreImg;a.download='imaginacion-tuweeb.png';a.click()};
 $('bOtra').onclick=()=>dibujar('Hacé otra versión: mismo plano, otra toma de cámara y otra luz del día.');
 $('bDown').onclick=()=>{if(!ultimaImg)return;const a=document.createElement('a');a.href=ultimaImg;a.download='boceto-tuweeb.png';a.click()};
+$('bClaveFab').onclick=async()=>{const k=$('keyFab').value.trim();if(!k)return;$('bClaveFab').disabled=true;try{await fab('adminIAClave',{clave:k});$('keyFab').value='';$('fabClave').style.display='none';$('fabEstado').textContent='Listo: la clave quedó guardada en la fábrica. No hace falta pegarla más.'}catch(e){$('fabEstado').textContent=e.message}finally{$('bClaveFab').disabled=false}};
+/* Para que el máster (Claude) pueda manejar la herramienta: completar, imaginar, armar plano y dibujar, y leer el resultado. */
+window.__bocetos={campos(c){Object.keys(c||{}).forEach(k=>{if($(k)){$(k).value=c[k];$(k).dispatchEvent(new Event('input'))}})},async chat(t){await enviar(t);return [...document.querySelectorAll('#chat .msg')].slice(-1)[0].textContent},async imaginar(rearmar){if(rearmar)armarLibre();await $('bLibre').onclick();return{ok:!!libreImg,archivo:window.__ultimoArchivo||null}},usarInspiracion(){return $('bLibreUsar').onclick()},async plano(){await $('bPlano').onclick();return ultimoPlano},async dibujar(extra){await dibujar(extra||'');return{ok:!!ultimaImg,archivo:window.__ultimoArchivo||null}},estado(){return{plano:ultimoPlano,uso:USO,boceto:!!ultimaImg,libre:!!libreImg,archivos:{logos:files.tLogo.length,personajes:files.tPj.length,inspiracion:files.tIns.length},fab:!!(FAB.api&&FAB.token),chat:[...document.querySelectorAll('#chat .msg')].slice(-3).map(m=>m.textContent.slice(0,400))}}};
 $('bCopy').onclick=async()=>{if(ultimoPlano){await navigator.clipboard.writeText(ultimoPlano);st('Plano copiado.')}};
 /* Consumo: lo que OpenAI informa en cada respuesta (el costo en plata se ve en platform.openai.com → Usage). */
 let USO={pedidos:0,imagenes:0,tokens:0};
