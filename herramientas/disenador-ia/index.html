@@ -74,7 +74,7 @@ button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line
 <h2>1 · Charlar la idea</h2>
 <div class="chat" id="chat"><div class="msg ai">Contame la idea del salón. Primero armo el plano con piezas reales del editor; recién después dibujo.</div></div>
 <div class="composer"><textarea id="msg" placeholder="Escribí una idea o un cambio…"></textarea><button id="send">Enviar</button></div>
-<div class="row"><button id="bPlano">2 · Armar plano con piezas reales</button><button id="bImg" class="sec">3 · Dibujar el boceto</button></div>
+<div class="row"><button id="bPlano">2 · Armar plano con piezas reales</button><button id="bImg" class="sec">3 · Dibujar el boceto</button><button id="bConst" class="sec">4 · Construir</button></div>
 <div class="status" id="status"></div>
 </div>
 <div class="panel">
@@ -88,6 +88,7 @@ button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line
 <h2>Plano de armado</h2>
 <p class="note">Lo que la IA "construye en la cabeza" antes de dibujar: cada cosa sale del inventario del editor. Lo podés corregir en el chat.</p>
 <div id="plano">Todavía no hay plano.</div>
+<h3 style="margin:14px 0 6px">Armado para el editor</h3><pre id="escena" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px">Todavía no hay armado.</pre><button class="sec" id="bEscDown">Bajar armado</button>
 <div class="row"><button class="sec" id="bCopy">Copiar plano</button></div>
 <h3>Así se ve el editor de verdad</h3>
 <p class="note">Estas imágenes van siempre con el pedido: el boceto tiene que parecerse a esto.</p>
@@ -141,7 +142,29 @@ REEMPLAZOS: qué se pidió que no existe y con qué se armó.
 Usá SOLO piezas del inventario.
 Recordá: sofisticado no es vacío. Varias nubes a distintas alturas, arbustos redondos agrupados, discos de colores en el piso, plataformas a distintos niveles y juegos al fondo. Los juegos grandes en colores vivos; el blanco solo para plataformas y respiro. Nunca piso gris liso y vacío.`;
 
-let prevId=null, ultimoPlano='', ultimaImg=null;
+const FORMATO_ESCENA=`PASO 4 · CONSTRUIR. Ahora vos mismo armás la escena en el editor, pieza por pieza, para que quede igual a TU boceto aprobado (adjunto). Respondé SOLO con un JSON válido, sin texto antes ni después, con este formato:
+{
+ "camara": {"pos":[x,y,z], "mira":[x,y,z], "fov":50},
+ "grupos": {
+   "nena": {"x":..,"z":..,"giro":0}, "nene": {"x":..,"z":..,"giro":0},
+   "cartel": {"x":..,"y":..,"z":..,"tamano":2.3,"color":"#ffffff"},
+   "pelotero": {"x":..,"z":..,"giro":0,"colores":{"base":"#..","tubo":"#.."}},
+   "hamacas": {"x":..,"z":..,"giro":0,"colores":{"marco":"#..","asientos":"#.."}},
+   "mesas": {"x":..,"z":..,"giro":0,"colores":{"mesas":"#..","sillas":"#.."}}
+ },
+ "construcciones": [ {"nombre":"Arco de entrada","x":..,"z":..,"giro":0,"bloques":[["b22",0,0,0,0,"#9977B7"], ...]} ],
+ "adornos": [ {"tipo":"esfera|media_esfera|disco|globos","x":..,"y":..,"z":..,"tamano":1,"color":"#.."} ],
+ "sacar": ["pelotero"|"hamacas"|"mesas"]
+}
+MEDIDAS DEL MUNDO (metros). Origen = centro de la plataforma blanca principal (redonda, unos 10 m de diámetro, piso en y=0). +x derecha, +y arriba, +z hacia la cámara. Los chicos miden 1,8 m.
+Hoy están así (podés moverlos): nena x-0.9 z7.6 · nene x0.9 z7.6 · cartel redondo con el logo (lleva el logo adentro, siempre) x0 y5.2 z6.4 tamaño 2.3 (= 2,3 m de diámetro) · pelotero (base redonda de 5 m, torre con red y techo; el techo es rosa y no cambia de color) centro x-6.9 z-1.6 · hamacas (marco de 3 m de ancho) x2.2 z-2.2 giro 118 · mesas con sillas y globos x4.2…9 z-2.2…-3.6. "giro" en grados alrededor del eje vertical.
+CONSTRUCCIONES con bloques encastrables: cada bloque es [pieza, x, y, z, giro, color] en una grilla propia de la construcción. x y z en encastres (1 encastre = 0,42 m), y en placas (1 placa = 0,23 m de alto). giro 0..3 (cuartos de vuelta). La construcción se ubica con su centro en (x,z) del mundo.
+Piezas (ancho w × fondo d en encastres, alto h en placas): b24 4×2 h2 · b22 2×2 h2 · b12 2×1 h2 · b14 4×1 h2 · p28 8×2 h1 · p24 4×2 h1 · p12 2×1 h1 · t22 2×2 h1 (tapa lisa) · t12 2×1 h1 · cil 1×1 h3 · cub 1×1 h2 · cun 2×2 h2 (cuña) · tej 4×2 h1 (teja) · mte 2×2 h1 · cab 4×2 h2 (cumbrera) · ven 2×1 h6 (ventana) · pue 2×1 h8 (puerta) · bar 2×1 h6 (baranda) · rue 3×1 h5 (rueda) · arc6 6×2 h10 (arco puerta de 2) · arc8 8×2 h12 (arco puerta de 4) · tun 4×2 h8 (túnel) · tbc 6×4 h9 (tobogán chico) · tbg 12×4 h17 (tobogán grande) · esc 6×4 h10 (escalera) · pis 6×6 h1 (cuarto de círculo).
+Reglas de encastre: ninguna pieza puede ocupar el mismo lugar que otra; toda pieza se apoya en el piso (y=0) o arriba de otra (su y = y de abajo + h de abajo). Para tapar algo con un arco, los pilares tienen que llegar justo a la altura donde arranca el arco.
+ADORNOS: esfera y media_esfera (arbustos) tamaño = diámetro en m; disco = círculo plano en el piso, tamaño = diámetro; globos = racimo de globos.
+Armá TODO lo que se ve en tu boceto: mismas zonas, mismas alturas, mismos colores, mismo encuadre de cámara (vertical de celular). Si algo no se puede, acercalo con lo que hay; no inventes piezas.`;
+const FORMATO_REVISAR=`Te paso cómo quedó en el editor la escena que armaste (primera imagen) y tu boceto aprobado (segunda). Compará con ojo de diseñador: qué falta, qué sobra, qué está en otro lugar, otra altura, otro tamaño u otro color. Después respondé SOLO con el JSON completo corregido, mismo formato que antes.`;
+let prevId=null, ultimoPlano='', ultimaImg=null, ultimaEscena='';
 const files={tLogo:[],tPj:[],tIns:[]};
 function add(t,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
 function st(t){$('status').textContent=t}
@@ -213,6 +236,20 @@ async function dibujar(extra){
   }catch(e){add('No pude dibujar: '+e.message,'ai');st('')}finally{$('bImg').disabled=false}
 }
 $('bImg').onclick=()=>dibujar('');
+/* 4 · Construir: el mismo diseñador arma la escena en el formato del editor (JSON), y se corrige mirando cómo quedó. */
+function sacarJSON(t){const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<i)throw new Error('No vino el armado.');const o=JSON.parse(t.slice(i,j+1));return JSON.stringify(o,null,1)}
+async function construir(renderUrl){
+  if(!ultimaImg)throw new Error('Falta el boceto aprobado.');
+  st(renderUrl?'Comparando lo armado con el boceto…':'Armando la escena en el editor…');
+  const cont=renderUrl?[{type:'input_text',text:FORMATO_REVISAR},{type:'input_image',image_url:renderUrl},{type:'input_image',image_url:ultimaImg}]:[{type:'input_text',text:FORMATO_ESCENA},{type:'input_image',image_url:ultimaImg}];
+  const body={model:$('mTxt').value.trim(),input:prevId?[{role:'user',content:cont}]:[{role:'developer',content:REGLAS},{role:'user',content:cont}],store:true};
+  if(prevId)body.previous_response_id=prevId;
+  const d=await openai(body);prevId=d.id||prevId;cuenta(d,false);
+  const tx=[];for(const it of(d.output||[]))if(it.type==='message')for(const c of(it.content||[]))if(c.type==='output_text')tx.push(c.text);
+  ultimaEscena=sacarJSON(tx.join('\n'));$('escena').textContent=ultimaEscena;guardarPronto();st('Armado listo.');return ultimaEscena}
+$('bConst').onclick=async()=>{$('bConst').disabled=true;try{await construir()}catch(e){add('No pude armar: '+e.message,'ai');st('')}finally{$('bConst').disabled=false}};
+$('bEscDown').onclick=()=>{if(!ultimaEscena)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ultimaEscena],{type:'application/json'}));a.download='armado-tuweeb.json';a.click()};
+
 /* 0 · Imaginación libre: conversación aparte (no mezcla con el plano), sin inventario ni capturas del editor. */
 const LIBRE_BASE=`Imagen de referencia de un escenario 3D para la web de un salón de fiestas infantiles que se descubre haciendo scroll: la cámara avanza por un camino de plataformas y va revelando zonas de juego una detrás de otra, con profundidad y recorridos que se pierden hacia atrás.
 Estética de juguete premium y sofisticada: bloques encastrables gigantes, toboganes de plástico, tubos, pelotero, arcos, plataformas flotantes con bordes de color, nubes con volumen y cielo celeste. Plástico liso, cantos redondeados, pocas piezas bien ordenadas, paleta limitada (blanco y gris claro de base, los colores de marca solo en bordes, arcos y detalles), luz de día suave.
@@ -242,7 +279,7 @@ $('bOtra').onclick=()=>dibujar('Hacé otra versión: mismo plano, otra toma de c
 $('bDown').onclick=()=>{if(!ultimaImg)return;const a=document.createElement('a');a.href=ultimaImg;a.download='boceto-tuweeb.png';a.click()};
 $('bClaveFab').onclick=async()=>{const k=$('keyFab').value.trim();if(!k)return;$('bClaveFab').disabled=true;try{await fab('adminIAClave',{clave:k});$('keyFab').value='';$('fabClave').style.display='none';$('fabEstado').textContent='Listo: la clave quedó guardada en la fábrica. No hace falta pegarla más.'}catch(e){$('fabEstado').textContent=e.message}finally{$('bClaveFab').disabled=false}};
 /* Para que el máster (Claude) pueda manejar la herramienta: completar, imaginar, armar plano y dibujar, y leer el resultado. */
-window.__bocetos={async agregar(tipo,url){const b=await fetch(url).then(r=>{if(!r.ok)throw new Error('No encontré '+url);return r.blob()});const f=new File([b],url.split('/').pop(),{type:b.type||(url.endsWith('.svg')?'image/svg+xml':'image/png')});const k={logo:'tLogo',personaje:'tPj',inspiracion:'tIns'}[tipo];files[k].push(await aImagen(f));pintar(k);return files[k].length},limpiarArchivos(){['tLogo','tPj','tIns'].forEach(k=>{files[k]=[];pintar(k)})},nuevaCharla(){prevId=null;primera=true;ultimoPlano='';$('plano').textContent='Todavía no hay plano.';$('chat').innerHTML=''},campos(c){Object.keys(c||{}).forEach(k=>{if($(k)){$(k).value=c[k];$(k).dispatchEvent(new Event('input'))}})},async chat(t){await enviar(t);return [...document.querySelectorAll('#chat .msg')].slice(-1)[0].textContent},async imaginar(rearmar){if(rearmar)armarLibre();await $('bLibre').onclick();return{ok:!!libreImg,archivo:window.__ultimoArchivo||null}},usarInspiracion(){return $('bLibreUsar').onclick()},async plano(){await $('bPlano').onclick();return ultimoPlano},async dibujar(extra){await dibujar(extra||'');return{ok:!!ultimaImg,archivo:window.__ultimoArchivo||null}},estado(){return{plano:ultimoPlano,uso:USO,boceto:!!ultimaImg,libre:!!libreImg,archivos:{logos:files.tLogo.length,personajes:files.tPj.length,inspiracion:files.tIns.length},fab:!!(FAB.api&&FAB.token),chat:[...document.querySelectorAll('#chat .msg')].slice(-3).map(m=>m.textContent.slice(0,400))}}};
+window.__bocetos={async agregar(tipo,url){const b=await fetch(url).then(r=>{if(!r.ok)throw new Error('No encontré '+url);return r.blob()});const f=new File([b],url.split('/').pop(),{type:b.type||(url.endsWith('.svg')?'image/svg+xml':'image/png')});const k={logo:'tLogo',personaje:'tPj',inspiracion:'tIns'}[tipo];files[k].push(await aImagen(f));pintar(k);return files[k].length},limpiarArchivos(){['tLogo','tPj','tIns'].forEach(k=>{files[k]=[];pintar(k)})},nuevaCharla(){prevId=null;primera=true;ultimoPlano='';$('plano').textContent='Todavía no hay plano.';$('chat').innerHTML=''},campos(c){Object.keys(c||{}).forEach(k=>{if($(k)){$(k).value=c[k];$(k).dispatchEvent(new Event('input'))}})},async chat(t){await enviar(t);return [...document.querySelectorAll('#chat .msg')].slice(-1)[0].textContent},async imaginar(rearmar){if(rearmar)armarLibre();await $('bLibre').onclick();return{ok:!!libreImg,archivo:window.__ultimoArchivo||null}},usarInspiracion(){return $('bLibreUsar').onclick()},async plano(){await $('bPlano').onclick();return ultimoPlano},async dibujar(extra){await dibujar(extra||'');return{ok:!!ultimaImg,archivo:window.__ultimoArchivo||null}},async construir(){return construir()},async revisar(u){return construir(u)},escena(){return ultimaEscena},estado(){return{plano:ultimoPlano,uso:USO,boceto:!!ultimaImg,libre:!!libreImg,archivos:{logos:files.tLogo.length,personajes:files.tPj.length,inspiracion:files.tIns.length},fab:!!(FAB.api&&FAB.token),chat:[...document.querySelectorAll('#chat .msg')].slice(-3).map(m=>m.textContent.slice(0,400))}}};
 $('bCopy').onclick=async()=>{if(ultimoPlano){await navigator.clipboard.writeText(ultimoPlano);st('Plano copiado.')}};
 /* Consumo: lo que OpenAI informa en cada respuesta (el costo en plata se ve en platform.openai.com → Usage). */
 let USO={pedidos:0,imagenes:0,tokens:0};
@@ -250,10 +287,10 @@ function cuenta(d,img){USO.pedidos++;if(img)USO.imagenes++;USO.tokens+=(d&&d.usa
 function pintarUso(){$('consumo').textContent=`Consumo de este trabajo: ${USO.pedidos} pedidos · ${USO.imagenes} imágenes · ${USO.tokens.toLocaleString('es-AR')} tokens`}
 /* Guardado automático en esta compu (nunca la clave) + guardar/abrir como archivo para no perder nada. */
 const CAMPOS=['idea','cols','must','fmt','libre','mTxt','mImg'];
-function estado(){return{v:1,campos:Object.fromEntries(CAMPOS.map(k=>[k,$(k).value])),files,chat:[...document.querySelectorAll('#chat .msg')].map(m=>[m.className.includes('user')?'user':'ai',m.textContent]),prevId,libreId,primera,ultimoPlano,ultimaImg,libreImg,USO}}
+function estado(){return{v:1,campos:Object.fromEntries(CAMPOS.map(k=>[k,$(k).value])),files,chat:[...document.querySelectorAll('#chat .msg')].map(m=>[m.className.includes('user')?'user':'ai',m.textContent]),prevId,libreId,primera,ultimoPlano,ultimaImg,libreImg,USO,ultimaEscena}}
 function aplicar(e){if(!e||e.v!==1)return;CAMPOS.forEach(k=>{if(e.campos&&e.campos[k]!=null)$(k).value=e.campos[k]});['tLogo','tPj','tIns'].forEach(k=>{files[k]=(e.files&&e.files[k])||[];pintar(k)});
   $('chat').innerHTML='';(e.chat||[]).forEach(([w,t])=>add(t,w));prevId=e.prevId||null;libreId=e.libreId||null;primera=e.primera!==false;ultimoPlano=e.ultimoPlano||'';$('plano').textContent=ultimoPlano||'Todavía no hay plano.';
-  ultimaImg=e.ultimaImg||null;libreImg=e.libreImg||null;USO=e.USO||USO;pintarUso();
+  ultimaEscena=e.ultimaEscena||'';$('escena').textContent=ultimaEscena||'Todavía no hay armado.';ultimaImg=e.ultimaImg||null;libreImg=e.libreImg||null;USO=e.USO||USO;pintarUso();
   const pone=(id,u,alt)=>{if(!u)return;$(id).innerHTML='';const im=document.createElement('img');im.src=u;im.alt=alt;$(id).appendChild(im)};pone('preview',ultimaImg,'Boceto');pone('prevLibre',libreImg,'Imagen libre');
   $('bDown').disabled=$('bOtra').disabled=!ultimaImg;$('bLibreUsar').disabled=$('bLibreDown').disabled=!libreImg}
 const DB=()=>new Promise((ok,mal)=>{const r=indexedDB.open('tuweeb-bocetos',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>mal(r.error)});
