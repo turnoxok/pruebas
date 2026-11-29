@@ -136,7 +136,8 @@ PIEZAS (de izquierda a derecha y de adelante hacia atrás), una por línea:
 - [zona] pieza del inventario × cantidad · color · tamaño aproximado · qué forma arma.
 PERSONAJES Y LOGOS: dónde va cada uno (solo los que pasó el usuario; si no hay, la nena y el nene del editor o ninguno).
 REEMPLAZOS: qué se pidió que no existe y con qué se armó.
-Usá SOLO piezas del inventario.`;
+Usá SOLO piezas del inventario.
+Recordá: sofisticado no es vacío. Varias nubes a distintas alturas, arbustos redondos agrupados, discos de colores en el piso, plataformas a distintos niveles y juegos al fondo. Los juegos grandes en colores vivos; el blanco solo para plataformas y respiro. Nunca piso gris liso y vacío.`;
 
 let prevId=null, ultimoPlano='', ultimaImg=null;
 const files={tLogo:[],tPj:[],tIns:[]};
@@ -189,7 +190,7 @@ async function dibujar(extra){
   if(!ultimoPlano){add('Primero tocá «Armar plano con piezas reales».','ai');return}
   $('bImg').disabled=true;$('bOtra').disabled=true;st('Dibujando el boceto… puede tardar un minuto');
   try{
-    const t=`Dibujá el boceto siguiendo EXACTAMENTE este plano. Render 3D con el mismo estilo, materiales, luz y proporciones que las imágenes de referencia del editor adjuntas: plástico liso mate, colores planos, cantos redondeados, sin texturas, sin vetas, sin pelaje, sin hojas detalladas. Solo las piezas del plano: no agregues nada. Logos y personajes adjuntos tal cual. Sin textos inventados, sin marcas de agua, sin botones ni interfaz.${extra?'\n'+extra:''}\n\nPLANO:\n${ultimoPlano}`;
+    const t=`Dibujá el boceto siguiendo EXACTAMENTE este plano. Render 3D con el mismo estilo, materiales, luz y proporciones que las imágenes de referencia del editor adjuntas: plástico liso mate, colores planos, cantos redondeados, sin texturas, sin vetas, sin pelaje, sin hojas detalladas. Solo las piezas del plano: no agregues juegos nuevos. Tiene que verse alegre y con vida como las referencias: color fuerte, nubes, arbustos, piso claro con discos de colores; nunca gris y vacío. Logos y personajes adjuntos tal cual. Sin textos inventados, sin marcas de agua, sin botones ni interfaz.${extra?'\n'+extra:''}\n\nPLANO:\n${ultimoPlano}`;
     const o=await llamar(t,{imagen:true,conAdj:true});
     if(!o.img)throw new Error('No vino imagen. Revisá el nombre del modelo de imagen.');
     ultimaImg='data:image/png;base64,'+o.img;$('preview').innerHTML='';const im=document.createElement('img');im.src=ultimaImg;im.alt='Boceto';$('preview').appendChild(im);
