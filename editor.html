@@ -14737,7 +14737,7 @@ function App() {
           ))}
         </nav>
         <div className="main">
-          <div className="topbar">
+          <div className="topbar" style={BASE_CTX || FICHA_CTX ? { flexWrap: "wrap", rowGap: 6 } : undefined}>
             <span className="brand">WEEB<b>/</b>SCENE</span><span className="grow" />
             <label className="ibtn" title="Abrir proyecto (.json)"><Icon name="open" size={16} />
               <input type="file" accept=".json,application/json" onChange={(e) => { loadProject(e.target.files[0]); e.target.value = ""; }} />

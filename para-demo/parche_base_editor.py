@@ -86,4 +86,8 @@ new = '''            {BASE_CTX && <button className="ibtn acc" style={{ width: "
 c = post.count(old)
 if c < 1: raise SystemExit('botones: no encontré el lugar')
 post = post.replace(old, new, 1)
+# 4) si los botones no entran en el ancho, pasan a una segunda fila (nunca quedan cortados)
+old = '          <div className="topbar">\n            <span className="brand">WEEB<b>/</b>SCENE</span>'
+new = '          <div className="topbar" style={BASE_CTX || FICHA_CTX ? { flexWrap: "wrap", rowGap: 6 } : undefined}>\n            <span className="brand">WEEB<b>/</b>SCENE</span>'
+post = rep(post, old, new, 'barra')
 open(f, 'w', encoding='utf8').write(pre + tpl + post); print('ok', f)
