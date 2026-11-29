@@ -34,7 +34,7 @@ button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line
 </style>
 </head>
 <body>
-<header><div class="brand">TUWEEB <span>BOCETOS</span></div><small>Imágenes armadas solo con piezas que el editor tiene</small></header>
+<header><div class="brand">TUWEEB <span>BOCETOS</span></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><small id="consumo">Consumo de esta sesión: 0 pedidos</small><button class="sec" id="bGuardar">Guardar trabajo</button><label class="sec" style="margin:0;padding:10px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-weight:750;cursor:pointer">Abrir trabajo<input type="file" id="fAbrir" accept=".json" hidden></label><button class="sec" id="bNuevo">Nuevo</button></div></header>
 <main>
 <section class="panel">
 <h2>Conexión</h2>
@@ -110,7 +110,8 @@ Medida: un bloque 2×4 es de 4 encastres de largo; se apilan y encastran sin flo
 B) Formas con volumen hechas desde dibujos planos (extruidas y biseladas, cantos redondeados, plástico liso mate):
 - Arcos de entrada (arco simple y arco con detalle), carteles con letras sueltas, cartel con forma de nube.
 - Nubes planas con volumen (dos tipos, con sombra), arbustos redondeados en capas, estrellas, círculos y discos de colores en el piso, plataformas circulares con borde de otro color.
-- Pelotero: torre con red, techo tipo carpa, columnas, paneles con agujeros, cantero; tubos de tobogán (cuarto de tubo), medias esferas, esferas y anillos.
+- Pelotero: torre con red, techo tipo carpa, columnas, paneles con agujeros, cantero; medias esferas, esferas y anillos.
+- Tubos curvos: cuartos de tubo que se encadenan para armar toboganes de tubo curvos o en espiral, también transparentes (tipo vidrio).
 - Hamacas (parante, travesaño, soga, asiento), metegol, tejo, rayuela, torta con sillas, mesas y sillas infantiles, torre con techo y bandera, ovni.
 - Cualquier logo o dibujo en SVG que se le pase, con volumen y bisel (el logo va tal cual, como cartel o letrero).
 C) Otros: pelotas de colores llenando un pelotero, racimos de globos con hilo, confeti, bengalas, molinetes, humo, luces (puntuales o spot), piso con reflejo suave, texto 3D.
@@ -143,7 +144,7 @@ function key(){const k=$('key').value.trim();if(!k)throw new Error('Pegá la cla
 
 /* Archivos: todo se pasa a PNG/JPG chico (máx. 1024 px). Los SVG se dibujan sobre fondo blanco. */
 function aImagen(file){return new Promise((ok,mal)=>{const r=new FileReader();r.onerror=()=>mal(new Error('No pude leer '+file.name));r.onload=()=>{const im=new Image();im.onload=()=>{const M=1024,s=Math.min(1,M/Math.max(im.width||M,im.height||M));const c=document.createElement('canvas');c.width=Math.max(1,Math.round((im.width||M)*s));c.height=Math.max(1,Math.round((im.height||M)*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/png'))};im.onerror=()=>mal(new Error('No pude abrir '+file.name));im.src=r.result};r.readAsDataURL(file)})}
-function pintar(id){const box=$(id);box.innerHTML='';files[id].forEach((u,i)=>{const d=document.createElement('div');d.innerHTML='<img><b title="Sacar">×</b>';d.querySelector('img').src=u;d.querySelector('b').onclick=()=>{files[id].splice(i,1);pintar(id)};box.appendChild(d)})}
+function pintar(id){guardarPronto&&setTimeout(guardarPronto);const box=$(id);box.innerHTML='';files[id].forEach((u,i)=>{const d=document.createElement('div');d.innerHTML='<img><b title="Sacar">×</b>';d.querySelector('img').src=u;d.querySelector('b').onclick=()=>{files[id].splice(i,1);pintar(id)};box.appendChild(d)})}
 [['fLogo','tLogo'],['fPj','tPj'],['fIns','tIns']].forEach(([f,t])=>{$(f).onchange=async e=>{for(const file of e.target.files){try{files[t].push(await aImagen(file))}catch(err){add(err.message,'ai')}}e.target.value='';pintar(t)}});
 
 function adjuntos(conRefs){
@@ -162,7 +163,7 @@ async function llamar(texto,{imagen=false,conAdj=false}={}){
   if(prevId)body.previous_response_id=prevId;
   const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
   const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));
-  prevId=d.id||prevId;
+  prevId=d.id||prevId;cuenta(d,imagen);
   const tx=[];let img=null;
   for(const it of(d.output||[])){if(it.type==='message')for(const c of(it.content||[]))if(c.type==='output_text')tx.push(c.text);if(it.type==='image_generation_call'&&it.result)img=it.result}
   return{texto:tx.join('\n'),img};
@@ -213,7 +214,7 @@ $('bLibre').onclick=async()=>{
     if(libreId)body.previous_response_id=libreId;
     const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});
     const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Error '+r.status));
-    libreId=d.id||libreId;const it=(d.output||[]).find(x=>x.type==='image_generation_call'&&x.result);if(!it)throw new Error('No vino imagen.');
+    libreId=d.id||libreId;cuenta(d,true);const it=(d.output||[]).find(x=>x.type==='image_generation_call'&&x.result);if(!it)throw new Error('No vino imagen.');
     libreImg='data:image/png;base64,'+it.result;$('prevLibre').innerHTML='';const im=document.createElement('img');im.src=libreImg;im.alt='Imagen libre';$('prevLibre').appendChild(im);
     $('bLibreUsar').disabled=false;$('bLibreDown').disabled=false;st('Imagen libre lista. Para cambiarla, editá el pedido y tocá Imaginar de nuevo (recuerda la anterior).');
   }catch(e){add('No pude imaginar: '+e.message,'ai');st('')}finally{$('bLibre').disabled=false}
@@ -223,6 +224,28 @@ $('bLibreDown').onclick=()=>{if(!libreImg)return;const a=document.createElement(
 $('bOtra').onclick=()=>dibujar('Hacé otra versión: mismo plano, otra toma de cámara y otra luz del día.');
 $('bDown').onclick=()=>{if(!ultimaImg)return;const a=document.createElement('a');a.href=ultimaImg;a.download='boceto-tuweeb.png';a.click()};
 $('bCopy').onclick=async()=>{if(ultimoPlano){await navigator.clipboard.writeText(ultimoPlano);st('Plano copiado.')}};
+/* Consumo: lo que OpenAI informa en cada respuesta (el costo en plata se ve en platform.openai.com → Usage). */
+let USO={pedidos:0,imagenes:0,tokens:0};
+function cuenta(d,img){USO.pedidos++;if(img)USO.imagenes++;USO.tokens+=(d&&d.usage&&(d.usage.total_tokens||0))||0;pintarUso();guardarPronto()}
+function pintarUso(){$('consumo').textContent=`Consumo de este trabajo: ${USO.pedidos} pedidos · ${USO.imagenes} imágenes · ${USO.tokens.toLocaleString('es-AR')} tokens`}
+/* Guardado automático en esta compu (nunca la clave) + guardar/abrir como archivo para no perder nada. */
+const CAMPOS=['idea','cols','must','fmt','libre','mTxt','mImg'];
+function estado(){return{v:1,campos:Object.fromEntries(CAMPOS.map(k=>[k,$(k).value])),files,chat:[...document.querySelectorAll('#chat .msg')].map(m=>[m.className.includes('user')?'user':'ai',m.textContent]),prevId,libreId,primera,ultimoPlano,ultimaImg,libreImg,USO}}
+function aplicar(e){if(!e||e.v!==1)return;CAMPOS.forEach(k=>{if(e.campos&&e.campos[k]!=null)$(k).value=e.campos[k]});['tLogo','tPj','tIns'].forEach(k=>{files[k]=(e.files&&e.files[k])||[];pintar(k)});
+  $('chat').innerHTML='';(e.chat||[]).forEach(([w,t])=>add(t,w));prevId=e.prevId||null;libreId=e.libreId||null;primera=e.primera!==false;ultimoPlano=e.ultimoPlano||'';$('plano').textContent=ultimoPlano||'Todavía no hay plano.';
+  ultimaImg=e.ultimaImg||null;libreImg=e.libreImg||null;USO=e.USO||USO;pintarUso();
+  const pone=(id,u,alt)=>{if(!u)return;$(id).innerHTML='';const im=document.createElement('img');im.src=u;im.alt=alt;$(id).appendChild(im)};pone('preview',ultimaImg,'Boceto');pone('prevLibre',libreImg,'Imagen libre');
+  $('bDown').disabled=$('bOtra').disabled=!ultimaImg;$('bLibreUsar').disabled=$('bLibreDown').disabled=!libreImg}
+const DB=()=>new Promise((ok,mal)=>{const r=indexedDB.open('tuweeb-bocetos',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>mal(r.error)});
+async function dbPut(v){const db=await DB();return new Promise(ok=>{const tx=db.transaction('t','readwrite');tx.objectStore('t').put(v,'actual');tx.oncomplete=ok;tx.onerror=ok})}
+async function dbGet(){const db=await DB();return new Promise(ok=>{const r=db.transaction('t').objectStore('t').get('actual');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})}
+let tG=null;function guardarPronto(){clearTimeout(tG);tG=setTimeout(()=>dbPut(estado()).catch(()=>{}),600)}
+new MutationObserver(guardarPronto).observe(document.querySelector('main'),{childList:true,subtree:true,characterData:true});
+CAMPOS.forEach(k=>$(k).addEventListener('input',guardarPronto));
+dbGet().then(e=>{if(e){aplicar(e);st('Se abrió tu último trabajo.')}}).catch(()=>{});
+$('bGuardar').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(estado())],{type:'application/json'}));a.download='boceto-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';a.click()};
+$('fAbrir').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{aplicar(JSON.parse(r.result));guardarPronto();st('Trabajo abierto.')}catch(x){st('Ese archivo no es un trabajo de bocetos.')}};r.readAsText(f);e.target.value=''};
+$('bNuevo').onclick=()=>{if(!confirm('¿Empezar un trabajo nuevo? Lo actual queda solo si lo guardaste como archivo.'))return;dbPut(null).then(()=>location.reload())};
 </script>
 </body>
 </html>
