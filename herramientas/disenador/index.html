@@ -99,10 +99,12 @@ function decir(m){P.msgs.push(m);burbuja(m);guardar()}
 
 async function abrirProyecto(link){
   let j=null,nombre='';
-  if(!link){link='../../editor.html';nombre='3D de las demos'}
+  if(!link){link='../../editor.html?base=1';nombre='3D de las demos'}
   const u=new URL(link,location.href);nombre=nombre||(u.hostname+u.pathname).replace(/\/(editor\.html|index\.html)?$/,'');
   if(/\.json(\?|$)/.test(u.pathname)) j=await fetch(u.href+(u.search?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el archivo.');return r.json()});
-  else{let h=u.href;if(!/\.html$/.test(u.pathname))h=h.replace(/\/?$/,'/')+'editor.html';
+  else if(/[?&]base=1/.test(u.search)&&FAB.api&&FAB.token&&u.origin===location.origin){const d=await fab('adminBaseLeer');
+    if(d&&d.existe&&d.texto)j=JSON.parse(d.texto);else throw new Error('Todavía no hay una base guardada de las demos.');nombre='3D de las demos (lo guardado)'}
+  else{let h=u.origin+u.pathname;if(!/\.html$/.test(u.pathname))h=h.replace(/\/?$/,'/')+'editor.html';
     const t=await fetch(h+'?v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el editor en ese link.');return r.text()});
     const m=/id="embedded-project-b64"[^>]*>([\s\S]*?)<\/script>/.exec(t);if(!m||!m[1].trim())throw new Error('Ese editor no tiene un proyecto guardado adentro. Bajá el .json desde el editor y subilo acá.');
     j=JSON.parse(decodeURIComponent(escape(atob(m[1].trim()))))}
