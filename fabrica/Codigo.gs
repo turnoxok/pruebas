@@ -1242,7 +1242,7 @@ function baseVolver_() {
    La clave queda guardada solo en la fábrica (nunca se devuelve). Los pedidos van en segundo plano (background) y se consultan hasta que terminan,
    así no corta por tiempo. Cada imagen terminada queda guardada en Drive (carpeta tuweeb-bocetos). */
 var IA_CARP = (String(CARPETA).indexOf('PRUEBA') === 0 ? 'PRUEBA - ' : '') + 'tuweeb-bocetos';
-function iaKey_() { var k = PropertiesService.getScriptProperties().getProperty('openaiKey'); if (!k) throw new Error('Falta la clave de OpenAI: pegala una vez en Bocetos.'); return k; }
+function iaKey_() { var k = PropertiesService.getScriptProperties().getProperty('openaiKey'); if (!k) throw new Error('Falta la clave de OpenAI: pegala una vez en el Diseñador IA.'); return k; }
 function iaClave_(b) {
   var k = String(b.clave || '').trim();
   if (!/^sk-[A-Za-z0-9_\-]{20,300}$/.test(k)) return { ok: false, mensaje: 'Esa clave no parece de OpenAI (empieza con sk-).' };
