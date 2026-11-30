@@ -34,6 +34,23 @@ CALIDAD: estética de juguete premium (plástico liso, cantos redondeados, color
 const Motor=(function(){
   const MAT = { mate: 'matte', brillo: 'plastic', vidrio: 'clearplastic' };
   const CAT = { b24: [4, 2], b22: [2, 2], b12: [2, 1], b14: [4, 1], p28: [8, 2], p24: [4, 2], p12: [2, 1], t22: [2, 2], t12: [2, 1], cil: [1, 1], cub: [1, 1], cun: [2, 2], tej: [4, 2], mte: [2, 2], cab: [4, 2], ven: [2, 1], pue: [2, 1], bar: [2, 1], rue: [3, 1], arc6: [6, 2], arc8: [8, 2], tun: [4, 2], tbc: [6, 4], tbg: [12, 4], esc: [6, 4], pis: [6, 6] };
+  const ALT = { b24: 2, b22: 2, b12: 2, b14: 2, p28: 1, p24: 1, p12: 1, t22: 1, t12: 1, cil: 3, cub: 2, cun: 2, tej: 1, mte: 1, cab: 2, ven: 6, pue: 8, bar: 6, rue: 5, arc6: 10, arc8: 12, tun: 8, tbc: 9, tbg: 17, esc: 10, pis: 1 };
+  const HUECO = { arc6: 1, arc8: 1, tun: 1, tbc: 1, tbg: 1, esc: 1 };
+  let acomodados = 0;
+  /* Gravedad: cada bloque queda apoyado en el piso o arriba de otro, sin flotar ni meterse adentro de otro. */
+  function asentar(L0) {
+    const L = L0.filter(b => b && CAT[b[0]]).map(b => [b[0], Math.round(+b[1] || 0), Math.max(0, Math.round(+b[2] || 0)), Math.round(+b[3] || 0), ((Math.round(+b[4] || 0) % 4) + 4) % 4, b[5] || '#ffffff']);
+    const caja = b => { let [w, d] = CAT[b[0]]; if (b[4] % 2) [w, d] = [d, w]; return [b[1], b[3], b[1] + w, b[3] + d] };
+    const orden = L.map((b, i) => i).sort((a, b) => L[a][2] - L[b][2] || (HUECO[L[a][0]] ? 1 : 0) - (HUECO[L[b][0]] ? 1 : 0) || a - b), hechos = [];
+    for (const i of orden) {
+      const b = L[i], c = caja(b); let piso = 0;
+      for (const j of hechos) { const o = L[j], k = caja(o); if (k[0] < c[2] && c[0] < k[2] && k[1] < c[3] && c[1] < k[3]) { const top = o[2] + ALT[o[0]];
+        if (HUECO[b[0]] ? top <= b[2] : o[2] <= b[2] + ALT[b[0]] - 1) piso = Math.max(piso, top) } }
+      if (b[2] !== piso) { b[2] = piso; acomodados++ }
+      hechos.push(i);
+    }
+    return L;
+  }
   let n = 0; const nid = p => `obj-${p}-${Date.now().toString(36)}-${++n}`;
   const tfm = (pos, sc = 1, ry = 0, rx = 0, rz = 0, extra = {}) => Object.assign({ position: [+pos[0] || 0, +pos[1] || 0, +pos[2] || 0], scale: sc, rotationY: ry, hidden: false, fadeDir: 'ltr', rx, rz, sx: 1, sy: 1 }, extra);
   const giro3 = g => Array.isArray(g) ? [g[0] || 0, g[1] || 0, g[2] || 0] : [0, g || 0, 0];
@@ -47,7 +64,7 @@ const Motor=(function(){
       lug.forEach((L, j) => poner(q, { id: nid('svg'), label: nom + (lug.length > 1 ? ' ' + (j + 1) : ''), type: 'image', url, color: '#ffffff', ext: rev ? 0.01 : Math.max(0.002, (+pz.profundidad || 0.2) / alto), bev: pz.bisel != null ? +pz.bisel : 0.4, seg: 0, rev, revArc: rev ? ((+pz.arco || 360) % 360) : 0, mat: MAT[pz.material] || 'matte', matColor: '', matRough: null, shadows: true, shCast: true, shRecv: true, lit: true, litBase: 0.2 },
         tfm(L, alto * (L[4] || 1), L[3] != null ? L[3] : g[1], g[0], g[2]), parent, folder));
     } else if (t === 'bloques') {
-      const L = (pz.bloques || []).filter(b => b && CAT[b[0]]).map(b => [b[0], b[1], b[2], b[3], b[4] || 0, b[5] || '#ffffff']); if (!L.length) return;
+      const L = asentar(pz.bloques || []); if (!L.length) return;
       const xs = [], zs = []; L.forEach(b => { let [w, d] = CAT[b[0]]; if (b[4] % 2) [w, d] = [d, w]; xs.push(b[1], b[1] + w); zs.push(b[3], b[3] + d) });
       poner(q, { id: nid('blq'), label: nom, type: 'bricks', url: '', color: L[0][5], brForm: 'libre', brList: L, brSel: 'b22', brCol: L[0][5], brCx: 0, brCz: 0, brR: 0, brDy: 0, brN: 1, brAfter: 'stay', brGhostOn: false, brUnit: 0.18, brDetail: 70, brFrom: '', brTo: '', brC1: '#ffffff', brC2: '#5BD0E7', brC3: '#9977B7', brC4: '#E8693A', brPx: (Math.min(...xs) + Math.max(...xs)) / 2, brPz: (Math.min(...zs) + Math.max(...zs)) / 2, fixed: true },
         tfm([pz.x, pz.y, pz.z], 0.42 / 0.18, giro3(pz.giro)[1]), parent, folder);
@@ -67,7 +84,7 @@ const Motor=(function(){
     const q = JSON.parse(JSON.stringify(q0)), s = q.stages[0].id, T = q.objectTransformsByKf;
     const hijos = {}; q.objects.forEach(o => { if (o.parent) (hijos[o.parent] = hijos[o.parent] || []).push(o.id) });
     const familia = i => [i].concat(...(hijos[i] || []).map(familia));
-    let hechos = 0, borrar = new Set();
+    let hechos = 0, borrar = new Set(); acomodados = 0;
     for (const c of (R.cambios || [])) {
       const o = q.objects.find(x => x.id === c.id); if (!o) continue; hechos++;
       if (c.borrar) { familia(o.id).forEach(i => borrar.add(i)); continue }
@@ -76,7 +93,8 @@ const Motor=(function(){
       if (c.giro != null) t.rotationY = +c.giro;
       if (c.escala != null) t.scale = +c.escala;
       if (c.oculto != null) t.hidden = !!c.oculto;
-      if (c.color) { if (o.type === 'shape' && t.sh) t.sh.fillColor = c.color; else if (o.type === 'light') o.lightColor = c.color; else if (o.type === 'bricks') { o.brList = (o.brList || []).map(b => (b[5] = c.color, b)); o.brCol = c.color } else if (o.type === 'balloons') o.bColors = [c.color]; else o.matColor = c.color }
+      if (o.type === 'bricks' && Array.isArray(c.bloques)) { const L = asentar(c.bloques); if (L.length) { o.brList = L; o.brCol = L[0][5] } }
+      if (c.color && !(o.type === 'bricks' && c.bloques)) { if (o.type === 'shape' && t.sh) t.sh.fillColor = c.color; else if (o.type === 'light') o.lightColor = c.color; else if (o.type === 'bricks') { o.brList = (o.brList || []).map(b => (b[5] = c.color, b)); o.brCol = c.color } else if (o.type === 'balloons') o.bColors = [c.color]; else o.matColor = c.color }
     }
     if (borrar.size) { q.objects = q.objects.filter(o => !borrar.has(o.id)); borrar.forEach(i => delete T[i]) }
     if (!q.folders.find(f => f.id === 'fld-cambios')) q.folders.push({ id: 'fld-cambios', name: 'Agregado por el diseñador', parent: null });
@@ -95,14 +113,15 @@ const Motor=(function(){
     }
     for (const L of (R.luces || [])) { poner(q, { id: nid('luz'), label: 'Spot', type: 'light', url: '', color: '#ffffff', lightKind: 'spot', lightColor: L.color || '#fff4e0', lightIntensity: L.intensidad || 200, lightAngle: L.angulo || 35, lightPenumbra: 0.45, lightDistance: 0, lightDecay: 2, lightShadow: true }, tfm([L.x || 0, L.y || 5, L.z || 8], 1, 0, 0, 0, { lt: L.mira || [0, 1, 0], li: 1 }), null, 'fld-cambios'); hechos++ }
     q.savedAt = new Date().toISOString();
-    return { q, hechos };
+    return { q, hechos, acomodados };
   }
 
 
   function r1(v){return Math.round(v*100)/100}
   function resumen(q){const s=q.stages[0].id,T=q.objectTransformsByKf,L=[];
     for(const o of q.objects){const t=(T[o.id]||{})[s]||{};const p=t.position||[0,0,0];let col=o.matColor||(t.sh&&t.sh.fillColor)||o.lightColor||'';if(o.type==='balloons')col=(o.bColors||[]).join(' ');
-      L.push(`${o.id} | ${o.label||''} | ${o.type}${o.rev?' girado':''}${o.parent?' | padre '+o.parent:''} | x${r1(p[0])} y${r1(p[1])} z${r1(p[2])} | giro ${r1(t.rotationY||0)} | escala ${r1(t.scale||1)}${t.hidden?' | oculto':''}${col?' | color '+col:''}`)}
+      const bl=o.type==='bricks'?' | bloques '+JSON.stringify((o.brList||[]).slice(0,160).map(b=>[b[0],b[1],b[2],b[3],b[4],b[5]])):'';
+      L.push(`${o.id} | ${o.label||''} | ${o.type}${o.rev?' girado':''}${o.parent?' | padre '+o.parent:''} | x${r1(p[0])} y${r1(p[1])} z${r1(p[2])} | giro ${r1(t.rotationY||0)} | escala ${r1(t.scale||1)}${t.hidden?' | oculto':''}${col&&o.type!=='bricks'?' | color '+col:''}${bl}`)}
     const pf=q.postFx||{},bg=((q.fxByKf||{})[s]||{}).background||{};
     return `ESCENA: ${q.projectName||''} · ${q.stages.length} pose(s)\nAMBIENTE: cielo ${bg.from}→${bg.to} · sol ${pf.dirIntensity} (altura ${pf.dirElevation}, dirección ${pf.dirAzimuth}) · luz de cielo ${pf.hemiIntensity} · ambiente ${pf.ambIntensity} · exposición ${pf.exposure}\nOBJETOS (id | nombre | tipo | padre | posición | giro | escala | color):\n`+L.join('\n')}
   return {aplicar,resumen};

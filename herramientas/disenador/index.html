@@ -46,7 +46,7 @@ textarea{flex:1;min-height:46px;max-height:180px;resize:vertical;padding:10px;bo
   </div>
 </footer>
 </div>
-<script src="./motor.js?v=1"></script>
+<script src="./motor.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id);
 const MODELO_TXT='gpt-6.2-astra', MODELO_IMG='gpt-image-2.5-sunburst';
@@ -56,7 +56,17 @@ Respondé SIEMPRE con un JSON válido, sin texto fuera:
 {"mensaje":"lo que le decís","cambios":null}
 y cuando él confirmó:
 {"mensaje":"qué hiciste","cambios":{"cambios":[{"id":"obj-…","x":..,"y":..,"z":..,"giro":..,"escala":..,"color":"#..","oculto":false,"borrar":false}],"agregar":[ piezas nuevas en el formato de construcción; con "grupo":"id" van dentro de ese grupo y con posiciones relativas ],"ambiente":{ solo lo que cambie },"luces":[ spots nuevos ]}}
-En "cambios" va solo lo que cambia de cada objeto. Los objetos con "padre" tienen posición relativa a su grupo. "escala" es el valor final. "borrar" saca el objeto con todo lo que tiene adentro. No toques lo que no te pidió. Si te pasa una captura, mirala con atención: es cómo se ve hoy.`;
+En "cambios" va solo lo que cambia de cada objeto. Los objetos con "padre" tienen posición relativa a su grupo. "escala" es el valor final. "borrar" saca el objeto con todo lo que tiene adentro. No toques lo que no te pidió. Si te pasa una captura, mirala con atención: es cómo se ve hoy.
+
+BLOQUES (usalos mucho): son la pieza estrella de tuweeb, se ven como juguete premium y pesan poco. Para torres, pilares, muros, escaleras, castillos, almenas, bancos, letras grandes, marcos, cercos y bases de juegos, preferí SIEMPRE bloques antes que un svg. Un juego bien hecho suele ser un svg (tobogán curvo, cúpula, tubo) apoyado sobre una estructura de bloques.
+- Coordenadas en la grilla: x y z en encastres (0,42 m), y en placas (0,23 m). La pieza [p,x,y,z,giro,color] ocupa desde (x,z) hacia +x y +z; con giro 1 o 3 se cambian ancho y fondo.
+- Apilado: y del de arriba = y del de abajo + alto del de abajo (b22/b24/b12/b14/cub/cun/cab: 2 · placas p y tapas t/tej/mte/pis: 1 · cil 3 · rue 5 · ven/bar 6 · pue 8 · tun 8 · tbc 9 · esc 10 · arc6 10 · arc8 12 · tbg 17). Igual el sistema asienta solo lo que quede flotando o metido adentro de otro.
+- Muros prolijos: hiladas trabadas (cada fila corrida 1 encastre o medio ladrillo respecto de la de abajo), como una pared de verdad. Rematá arriba con tapas lisas (t22/t12) o almenas alternadas.
+- Torre: 4 bloques b22 haciendo un anillo de 4×4 encastres por hilada, trabando las esquinas en cada fila; techo con tej/cab o cúpula svg.
+- Escalera de bloques: cada escalón un b24 (o p24) que sube 1 hilada y avanza 1 encastre; o la pieza esc.
+- Combiná 2–4 colores de la paleta del salón alternando hiladas o piezas: queda alegre sin verse desordenado.
+- Para cambiar una estructura de bloques que ya existe: en "cambios" mandá {"id":"…","bloques":[ la lista COMPLETA nueva ]} (la ves en el resumen). Para pintar todo de un color alcanza con "color".
+- Un objeto de bloques = una estructura (hasta ~150 piezas). Las piezas van relativas al objeto: su x,y,z en metros ubica toda la estructura.`;
 
 /* conexión con la fábrica (la clave de OpenAI vive ahí) */
 const FAB={api:'',token:''};
@@ -123,7 +133,7 @@ async function enviar(){const t=$('msg').value.trim();if(!t&&!ADJ.length)return;
     const d=await openai(body);P.resp=d.id||P.resp;P.necesitaResumen=false;USO++;
     const tx=[],ims=[];for(const it of(d.output||[])){if(it.type==='message')for(const x of(it.content||[]))if(x.type==='output_text')tx.push(x.text);if(it.type==='image_generation_call'&&it.result)ims.push('data:image/png;base64,'+it.result)}
     const R=sacar(tx.join('\n'));let m={t:R&&R.mensaje!=null?R.mensaje:tx.join('\n').trim(),imgs:ims};
-    if(R&&R.cambios&&typeof R.cambios==='object'){const r=Motor.aplicar(P.cur,R.cambios);P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();P.cur=r.q;P.necesitaResumen=true;m.cambio=1}
+    if(R&&R.cambios&&typeof R.cambios==='object'){const r=Motor.aplicar(P.cur,R.cambios);if(r.acomodados)m.t+=`\n(Acomodé ${r.acomodados} bloque(s) que quedaban flotando o encimados.)`;P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();P.cur=r.q;P.necesitaResumen=true;m.cambio=1}
     decir(m)}catch(e){decir({t:'No pude: '+e.message})}finally{$('bEnviar').disabled=false;espera('');info()}}
 $('bEnviar').onclick=enviar;$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()});
 
