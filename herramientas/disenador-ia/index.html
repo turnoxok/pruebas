@@ -306,5 +306,6 @@ $('fAbrir').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new File
 $('bNuevo').onclick=()=>{if(!confirm('¿Empezar un trabajo nuevo? Lo actual queda solo si lo guardaste como archivo.'))return;dbPut(null).then(()=>location.reload())};
 </script>
 <script src="./cero.js?v=1"></script>
+<script src="./anim.js?v=1"></script>
 </body>
 </html>

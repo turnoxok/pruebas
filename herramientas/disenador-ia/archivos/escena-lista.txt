@@ -1,0 +1,23 @@
+obj-nena · Nena · x-0.9 y0 z0.4 giro-24
+obj-nene · Nene · x0.9 y0 z0.4 giro-5
+obj-pn-0 · Letrado logo · x0 y3.6 z-1.5 giro0
+obj-grp-3 · Medallón de bienvenida · x0 y0 z0.3 giro0
+obj-grp-7 · Pórtico de tres cintas · x0 y0 z-2.0 giro0
+obj-grp-20 · Torre mirador y desembarco · x5.5 y0 z-7.9 giro19
+obj-grp-49 · Hamacas gemelas · x-5.4 y0 z-6.4 giro-12
+obj-grp-65 · Terrazas de cumpleaños · x-5.5 y0 z-13.5 giro0
+obj-grp-90 · Paseo de portales · x0 y0 z0 giro0
+obj-grp-95 · Aventura del jardín lejano · x8.2 y0 z-26.2 giro-22
+obj-grp-99 · Maceteros y topiarios del paseo · x0 y0 z0 giro0
+obj-grp-140 · Arboleda de los bordes · x0 y0 z0 giro0
+obj-pla-165 · plano · x0 y-0.1 z-16 giro0
+obj-pla-166 · plano · x-5.4 y-0.0 z-6.4 giro-12
+obj-pla-167 · plano · x6.3 y-0.0 z-6.6 giro19
+obj-svg-168 · Nubecitas de malvavisco 1 · x-11.3 y6.5 z-20 giro12
+obj-svg-169 · Nubecitas de malvavisco 2 · x9.6 y6.7 z-21 giro-14
+obj-svg-170 · Nubecitas de malvavisco 3 · x-9.4 y5.5 z-31 giro6
+obj-svg-171 · Nubecitas de malvavisco 4 · x15.5 y5.5 z-32 giro-8
+obj-svg-172 · Nubecitas de malvavisco 5 · x-16 y7.1 z-37 giro0
+obj-svg-173 · Nubecitas de malvavisco 6 · x6.5 y8.7 z-39 giro8
+obj-grp-rayuela · Rayuela · x4.5 y0 z-15.0 giro-85
+obj-grp-metegol · Metegol · x-1.9 y0.5 z-20.4 giro-1
