@@ -60,9 +60,11 @@ const Motor=(function(){
      Una copia sin coordenadas usa las de la pieza (así nada cae amontonado en el centro de la escena). */
   function lugar(pz) { const p = pz.posicion || pz.pos; if (Array.isArray(p)) { if (pz.x == null) pz.x = p[0]; if (pz.y == null) pz.y = p[1]; if (pz.z == null) pz.z = p[2]; } }
   function copiaL(c, pz, gy) {
-    if (Array.isArray(c)) return [c[0] != null ? +c[0] : (+pz.x || 0), c[1] != null ? +c[1] : (+pz.y || 0), c[2] != null ? +c[2] : (+pz.z || 0), c[3] != null ? +c[3] : gy, c[4]];
-    c = c || {}; const p = c.posicion || c.pos || [], g = c.giro != null ? (Array.isArray(c.giro) ? c.giro[1] : c.giro) : gy;
-    return [c.x != null ? +c.x : p[0] != null ? +p[0] : (+pz.x || 0), c.y != null ? +c.y : p[1] != null ? +p[1] : (+pz.y || 0), c.z != null ? +c.z : p[2] != null ? +p[2] : (+pz.z || 0), +g || 0, c.escala];
+    /* devuelve [x,y,z,giroY,escala,giroX,giroZ]; el giro de cada copia puede ser un número (vertical) o [x,y,z] */
+    const gs = (g) => Array.isArray(g) ? [+g[1] || 0, +g[0] || 0, +g[2] || 0] : [g != null ? +g || 0 : gy[1], gy[0], gy[2]];
+    if (Array.isArray(c)) { const r = gs(c[3]); return [c[0] != null ? +c[0] : (+pz.x || 0), c[1] != null ? +c[1] : (+pz.y || 0), c[2] != null ? +c[2] : (+pz.z || 0), r[0], c[4], r[1], r[2]]; }
+    c = c || {}; const p = c.posicion || c.pos || [], r = gs(c.giro);
+    return [c.x != null ? +c.x : p[0] != null ? +p[0] : (+pz.x || 0), c.y != null ? +c.y : p[1] != null ? +p[1] : (+pz.y || 0), c.z != null ? +c.z : p[2] != null ? +p[2] : (+pz.z || 0), r[0], c.escala, r[1], r[2]];
   }
   function pieza(q, pz, parent, folder) {
     lugar(pz);
@@ -70,9 +72,9 @@ const Motor=(function(){
     if (t === 'svg') {
       if (!/<svg/.test(pz.svg || '')) return;
       const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(pz.svg))); const alto = +pz.alto || 1, rev = pz.volumen === 'girar', g = giro3(pz.giro);
-      const lug = Array.isArray(pz.copias) && pz.copias.length ? pz.copias.map(c => copiaL(c, pz, g[1])) : [[pz.x || 0, pz.y || 0, pz.z || 0, g[1]]];
+      const lug = Array.isArray(pz.copias) && pz.copias.length ? pz.copias.map(c => copiaL(c, pz, g)) : [[pz.x || 0, pz.y || 0, pz.z || 0, g[1]]];
       lug.forEach((L, j) => poner(q, { id: nid('svg'), label: nom + (lug.length > 1 ? ' ' + (j + 1) : ''), type: 'image', url, color: '#ffffff', ext: rev ? 0.01 : Math.max(0.002, (+pz.profundidad || 0.2) / alto), bev: pz.bisel != null ? +pz.bisel : 0.4, seg: 0, rev, revArc: rev ? ((+pz.arco || 360) % 360) : 0, mat: MAT[pz.material] || 'matte', matColor: '', matRough: null, shadows: true, shCast: true, shRecv: true, lit: true, litBase: 0.2 },
-        tfm(L, alto * (L[4] || 1), L[3] != null ? L[3] : g[1], g[0], g[2]), parent, folder));
+        tfm(L, alto * (L[4] || 1), L[3] != null ? L[3] : g[1], L[5] != null ? L[5] : g[0], L[6] != null ? L[6] : g[2]), parent, folder));
     } else if (t === 'bloques') {
       const L = asentar(pz.bloques || []); if (!L.length) return;
       const xs = [], zs = []; L.forEach(b => { let [w, d] = CAT[b[0]]; if (b[4] % 2) [w, d] = [d, w]; xs.push(b[1], b[1] + w); zs.push(b[3], b[3] + d) });
