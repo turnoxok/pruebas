@@ -36,6 +36,8 @@
       return Object.assign(h, {
         getLastRow: function () { var l = 0; h.filas.forEach(function (f, i) { if (f.some(function (x) { return x !== '' && x != null; })) l = i + 1; }); return l; },
         getMaxRows: function () { return 1000; }, setFrozenRows: function (n) { h.frozen = n; },
+        getLastColumn: function () { var l = 0; h.filas.forEach(function (f) { f.forEach(function (x, j) { if (x !== '' && x != null) l = Math.max(l, j + 1); }); }); return l; },
+        getMaxColumns: function () { var m = 1; h.filas.forEach(function (f) { m = Math.max(m, f.length); }); return Math.max(26, m); }, insertColumnsAfter: function () {},
         appendRow: function (a) { h.filas[h.getLastRow()] = a.slice(); }, deleteRow: function (r) { h.filas.splice(r - 1, 1); },
         getRange: function (r, c, nr, nc) { nr = nr || 1; nc = nc || 1; return {
           getValues: function () { var o = []; for (var i = 0; i < nr; i++) { var f = h.filas[r - 1 + i] || [], row = []; for (var j = 0; j < nc; j++) row.push(f[c - 1 + j] === undefined ? '' : f[c - 1 + j]); o.push(row); } return o; },
@@ -48,7 +50,7 @@
     var ctx = {
       console: console, Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Object: Object, Array: Array, RegExp: RegExp, Error: Error, isFinite: isFinite, parseInt: parseInt, Intl: Intl,
       SpreadsheetApp: { getActiveSpreadsheet: function () { return ss; }, openById: function () { return ss; }, getUi: function () { return { createMenu: function () { return { addItem: function () { return this; }, addToUi: function () {} }; } }; } },
-      PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = v; } }; } },
+      PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = v; }, deleteProperty: function (k) { delete props[k]; }, getProperties: function () { return Object.assign({}, props); } }; } },
       LockService: { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return k in cache ? cache[k] : null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       Utilities: {
@@ -80,7 +82,7 @@
     var id = (demo && demo.id) || 'general';
     if (mundos[id]) return mundos[id];
     return (mundos[id] = (async function () {
-      var codigo = await (await fetch(ROOT + 'demo/Codigo.gs?v=4')).text(), previo = null;
+      var codigo = await (await fetch(ROOT + 'demo/Codigo.gs?v=5')).text(), previo = null;
       try { previo = JSON.parse(localStorage.getItem(LS + id) || 'null'); } catch (e) {} if (previo && previo.s !== 2) previo = null;   /* demos guardadas con una versión vieja de los datos de ejemplo: se rearman */
       var m = nuevoMundo(previo && previo.v === 1 ? previo.e : null);
       var fn = new Function('ctx', 'with(ctx){' + codigo + '\n;return {doGet:doGet,doPost:doPost,run:function(s){return eval(s)}}}');
