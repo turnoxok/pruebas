@@ -1,5 +1,5 @@
 'use strict';
-const API = window.ARVET_API || 'PENDIENTE';
+const API = window.ARVET_API || 'https://script.google.com/macros/s/AKfycbzdtNmdbLYjYTPDfJSE4dUNT7tnWCEODVZFi6JeDV9V7NseBAkp0UIntDOPNeflLtWr/exec';
 const NUBE = 'https://api.cloudinary.com/v1_1/dy9zeeo5g/image/upload', PRESET = 'arvet_upload';
 const $ = i => document.getElementById(i), app = $('app'), P = new URLSearchParams(location.search);
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
