@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset=utf-8><meta name=robots content=noindex><title>m</title><body data-p="nada"><main id=app></main><pre id=o>midiendo</pre><script>
+const A='https://script.google.com/macros/s/AKfycbzdtNmdbLYjYTPDfJSE4dUNT7tnWCEODVZFi6JeDV9V7NseBAkp0UIntDOPNeflLtWr/exec';
+const api=async b=>{const r=await(await fetch(A,{method:'POST',body:JSON.stringify(b)})).json();return r.r||r.datos||r.data||r};
+const sz=async u=>{try{const t=performance.now(),r=await fetch(u),b=await r.blob();return r.status+' '+b.type.slice(6,14)+' '+Math.round(b.size/1024)+'KB '+Math.round(performance.now()-t)+'ms'}catch(e){return 'X'}};
+const C=(u,w)=>u.includes('cloudinary')?u.replace('/image/upload/','/image/upload/c_limit,w_'+w+',f_auto,q_auto/'):'https://res.cloudinary.com/dy9zeeo5g/image/fetch/c_limit,w_'+w+',f_auto,q_auto/'+u;
+(async()=>{const L=[];try{let t=performance.now();const i=await api({a:'inicio'});L.push('inicio '+Math.round(performance.now()-t)+'ms claves '+Object.keys(i));t=performance.now();const e=await api({a:'equipo',slug:'tilcara-legends'});L.push('equipo '+Math.round(performance.now()-t)+'ms '+Object.keys(e));
+const f=async(n,us,w)=>{for(const u of us)L.push(n+' '+u.split('/')[2]+' | '+await sz(u)+' | '+await sz(C(u,w)))};
+await f('logo',i.equipos.map(x=>x.logo).filter(Boolean),240);await f('foto',e.fotos,700);await f('cara',e.gente.map(x=>x.avatar).filter(Boolean),160);}catch(x){L.push('ERR '+x.stack)}
+o.textContent=L.join('\n')+'\nFIN'})()</script>
