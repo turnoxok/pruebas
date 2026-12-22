@@ -29,7 +29,7 @@ const SERVIDOR = "/*************************************************************
     ['Antes de empezar', 'El tackle', 'El scrum', 'El line', 'Cambios de jugadores', 'Conducta'].forEach((t, i) => A('Reglas', { orden: String(i + 1), titulo: t, texto: 'Texto de ejemplo. Acá va lo que dice el reglamento de ustedes sobre este tema, y los encargados lo cambian cuando haga falta.', cambio: mas(-30 + i) }));
     A('Propuestas', { personaId: 'ibarra', regla: 'El scrum', texto: 'Aclararía hasta cuánto se puede empujar.' });
     guardar(); try { localStorage.removeItem('arvet_pase'); Object.keys(localStorage).filter(k => k.startsWith('arvet_v_')).forEach(k => localStorage.removeItem(k)); } catch { }
-    srv.limpiar(); entrarComo('ronaldo@muestra.com');
+    srv.limpiar(); for (const k in C) delete C[k]; entrarComo('ronaldo@muestra.com');
   }
   function entrarComo(mail) { srv.atender_({ a: 'pedirCodigo', mail }); const r = srv.atender_({ a: 'entrar', mail, codigo: correo.subject.slice(0, 6) }); correo = null; try { localStorage.setItem('arvet_pase', r.pase); localStorage.setItem('arvet_mail', mail); } catch { } guardar(); }
   const real = window.fetch.bind(window), aviso = t => setTimeout(() => { const m = document.getElementById('msg'); if (m) { m.className = ''; m.textContent = t; setTimeout(() => { m.textContent = ''; }, 9000); } }, 900);
