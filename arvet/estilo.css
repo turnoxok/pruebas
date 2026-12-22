@@ -37,3 +37,4 @@ dialog{border:0;border-radius:16px;padding:16px;width:min(520px,94vw);color:var(
 .pas{margin:0;padding:0 0 0 22px;display:grid;gap:14px;font-weight:700}.pas .b{margin-top:8px}
 .grupo{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:16px}.grupo #infos{display:grid;gap:12px}.grupo textarea{min-height:104px;font-size:17px}.grupo .ti{display:flex;justify-content:space-between;align-items:center}
 .pl>li{justify-content:flex-start}.pl i{font-style:normal;font-weight:800;width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;overflow:hidden;flex:none}.pl i img{width:100%;height:100%;object-fit:cover}.pl .lk{font-size:16px}
+.para{display:inline-block;background:var(--navy);color:#fff;font-weight:700;font-size:15px;border-radius:99px;padding:6px 14px;margin-bottom:12px}.ojo{border-left:5px solid #e0a100;padding:4px 0 4px 14px}#prox{display:grid;gap:14px;justify-items:start}
