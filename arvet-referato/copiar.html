@@ -1,0 +1,869 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Copiar</title><style>button{font-size:40px;padding:40px;width:100%}textarea{width:100%;height:300px}</style><button id="b">Copiar</button><textarea id="t">
+/***************************************************************
+ ARVET 2 - SERVIDOR
+ Sin claves: los responsables entran con un codigo al mail.
+ Los jugadores se anotan con su mail desde el link del encuentro.
+****************************************************************/
+const ADMIN_MAILS = [&#x27;ZZADMIN&#x27;];          // aprueban equipos nuevos
+const SITIO = &#x27;https://www.arvetrugby.com&#x27;;
+const PLANILLA_VIEJA = &#x27;ZZVIEJA&#x27;;
+const ROLES = [&#x27;Admin&#x27;, &#x27;Manager&#x27;, &#x27;Capitán&#x27;, &#x27;Sub Capitán&#x27;, &#x27;Sub Manager&#x27;, &#x27;Tesorero&#x27;, &#x27;Encargado&#x27;];   // Encargado es solo de Referato
+const HOJAS = {
+  Equipos: [&#x27;id&#x27;, &#x27;slug&#x27;, &#x27;nombre&#x27;, &#x27;pais&#x27;, &#x27;provincia&#x27;, &#x27;ciudad&#x27;, &#x27;descripcion&#x27;, &#x27;historia&#x27;, &#x27;fundacion&#x27;, &#x27;instagram&#x27;, &#x27;logo&#x27;, &#x27;fotos&#x27;, &#x27;color&#x27;, &#x27;lat&#x27;, &#x27;lng&#x27;, &#x27;direccion&#x27;, &#x27;alias&#x27;, &#x27;titular&#x27;, &#x27;estado&#x27;, &#x27;creado&#x27;, &#x27;pideNombre&#x27;, &#x27;pideMail&#x27;, &#x27;pideCel&#x27;, &#x27;invita&#x27;, &#x27;link&#x27;, &#x27;nacionales&#x27;],
+  Personas: [&#x27;id&#x27;, &#x27;mail&#x27;, &#x27;nombre&#x27;, &#x27;nac&#x27;, &#x27;dni&#x27;, &#x27;cel&#x27;, &#x27;avatar&#x27;, &#x27;creado&#x27;],
+  Vinculos: [&#x27;id&#x27;, &#x27;equipoId&#x27;, &#x27;personaId&#x27;, &#x27;rol&#x27;, &#x27;creado&#x27;, &#x27;estado&#x27;, &#x27;lugar&#x27;],
+  Encuentros: [&#x27;id&#x27;, &#x27;slug&#x27;, &#x27;equipoId&#x27;, &#x27;nombre&#x27;, &#x27;fecha&#x27;, &#x27;hora&#x27;, &#x27;lugar&#x27;, &#x27;precio&#x27;, &#x27;incluye&#x27;, &#x27;alias&#x27;, &#x27;titular&#x27;, &#x27;flyer&#x27;, &#x27;estado&#x27;, &#x27;creado&#x27;, &#x27;mapa&#x27;, &#x27;info&#x27;, &#x27;deslinde&#x27;, &#x27;deslindeNombre&#x27;, &#x27;invita&#x27;, &#x27;contacto&#x27;, &#x27;contactoNombre&#x27;, &#x27;referis&#x27;],
+  Participan: [&#x27;id&#x27;, &#x27;encuentroId&#x27;, &#x27;equipoId&#x27;, &#x27;nombre&#x27;, &#x27;alias&#x27;, &#x27;titular&#x27;, &#x27;aviso&#x27;, &#x27;recibido&#x27;, &#x27;comprobante&#x27;, &#x27;estado&#x27;, &#x27;link&#x27;, &#x27;avisado&#x27;],
+  Anotados: [&#x27;id&#x27;, &#x27;encuentroId&#x27;, &#x27;participaId&#x27;, &#x27;personaId&#x27;, &#x27;pago&#x27;, &#x27;efectivo&#x27;, &#x27;comprobante&#x27;, &#x27;llave&#x27;, &#x27;creado&#x27;, &#x27;firmado&#x27;],
+  Novedades: [&#x27;id&#x27;, &#x27;personaId&#x27;, &#x27;tipo&#x27;, &#x27;titulo&#x27;, &#x27;texto&#x27;, &#x27;fecha&#x27;, &#x27;hora&#x27;, &#x27;lugar&#x27;, &#x27;link&#x27;, &#x27;fotos&#x27;, &#x27;creado&#x27;],
+  Reglas: [&#x27;id&#x27;, &#x27;orden&#x27;, &#x27;titulo&#x27;, &#x27;texto&#x27;, &#x27;cambio&#x27;, &#x27;creado&#x27;],
+  Propuestas: [&#x27;id&#x27;, &#x27;personaId&#x27;, &#x27;regla&#x27;, &#x27;texto&#x27;, &#x27;creado&#x27;]
+};
+const ARVET = &#x27;argentino-arvet&#x27;;                      // no es un equipo: es la agrupacion, la que organiza los nacionales
+const REF = &#x27;referato&#x27;;                                 // los arbitros: un grupo aparte, con su propio link y sus encargados
+const PAGO = { FALTA: &#x27;0&#x27;, COMPROBANTE: &#x27;1&#x27;, PAGO: &#x27;2&#x27;, EFECTIVO: &#x27;3&#x27; };
+
+/* ===================== DATOS ===================== */
+let MEM = {}, TRABA = null;
+function prop_(k, v) { const p = PropertiesService.getScriptProperties(); if (v !== undefined) p.setProperty(k, v); return p.getProperty(k); }
+function hoja_(n) { return SpreadsheetApp.openById(prop_(&#x27;PLANILLA&#x27;)).getSheetByName(n); }
+function tabla_(n) {
+  if (MEM[n]) return MEM[n];
+  const cols = HOJAS[n];
+  return (MEM[n] = hoja_(n).getDataRange().getValues().slice(1).map(function (r, i) {
+    const o = { _f: i + 2 };
+    cols.forEach(function (c, k) { o[c] = String(r[k] == null ? &#x27;&#x27; : r[k]); });
+    return o;
+  }).filter(function (o) { return o.id; }));
+}
+// Todo se guarda como texto: ni formulas ni fechas cambiadas por la planilla
+function celda_(v) { v = String(v == null ? &#x27;&#x27; : v); return v ? &quot;&#x27;&quot; + v : &#x27;&#x27;; }
+function agregar_(n, o) {
+  o.id = o.id || Utilities.getUuid();
+  if (HOJAS[n].indexOf(&#x27;creado&#x27;) &gt;= 0 &amp;&amp; !o.creado) o.creado = new Date().toISOString();
+  hoja_(n).appendRow(HOJAS[n].map(function (c) { return celda_(o[c]); }));
+  delete MEM[n];
+  return o;
+}
+function cambiar_(n, fila, datos) {
+  Object.keys(datos).forEach(function (c) {
+    const k = HOJAS[n].indexOf(c);
+    if (k &lt; 0) return;
+    hoja_(n).getRange(fila._f, k + 1).setValue(celda_(datos[c]));
+    fila[c] = String(datos[c] == null ? &#x27;&#x27; : datos[c]);
+  });
+}
+function borrar_(n, fila) { hoja_(n).deleteRow(fila._f); delete MEM[n]; }
+function uno_(n, c, v) { v = String(v == null ? &#x27;&#x27; : v); return v ? tabla_(n).find(function (o) { return o[c] === v; }) || null : null; }
+function varios_(n, c, v) { return tabla_(n).filter(function (o) { return o[c] === v; }); }
+
+// Si se agregaron columnas, les pone el titulo (una sola vez)
+const VERSION = &#x27;5&#x27;;
+function titulos_() {
+  if (prop_(&#x27;VERSION&#x27;) === VERSION) return;
+  const lib = SpreadsheetApp.openById(prop_(&#x27;PLANILLA&#x27;));
+  Object.keys(HOJAS).forEach(function (n) { if (!lib.getSheetByName(n)) lib.insertSheet(n); });
+  Object.keys(HOJAS).forEach(function (n) { hoja_(n).getRange(1, 1, 1, HOJAS[n].length).setValues([HOJAS[n]]); });
+  if (!uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, REF)) agregar_(&#x27;Equipos&#x27;, { slug: REF, nombre: &#x27;Referato&#x27;, color: &#x27;#0f2f63&#x27;, fotos: &#x27;[]&#x27;, estado: &#x27;referato&#x27;, link: clave_() });
+  tabla_(&#x27;Equipos&#x27;).forEach(function (e) { if (!e.link) cambiar_(&#x27;Equipos&#x27;, e, { link: clave_() }); });
+  tabla_(&#x27;Encuentros&#x27;).forEach(function (en) { if (!en.invita) cambiar_(&#x27;Encuentros&#x27;, en, { invita: clave_() }); });
+  tabla_(&#x27;Participan&#x27;).forEach(function (pa) {
+    if (pa.estado) return;
+    const en = uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, pa.encuentroId), d = { link: clave_() };
+    if (en &amp;&amp; pa.equipoId === en.equipoId &amp;&amp; !pa.alias) { d.alias = en.alias; d.titular = en.titular; }
+    d.estado = pa.alias || d.alias ? &#x27;acepto&#x27; : &#x27;invitado&#x27;;
+    cambiar_(&#x27;Participan&#x27;, pa, d);
+  });
+  prop_(&#x27;VERSION&#x27;, VERSION);
+}
+// Los links no se pueden adivinar
+function clave_() { return Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 14); }
+
+/* ===================== UTILES ===================== */
+function falla_(m, code) { const e = new Error(m); e.propio = true; e.code = code || &#x27;&#x27;; throw e; }
+function txt_(v, max) { return String(v == null ? &#x27;&#x27; : v).replace(/[\u0000-\u001f]+/g, &#x27; &#x27;).trim().slice(0, max || 120); }
+function largo_(v, max) { return String(v == null ? &#x27;&#x27; : v).replace(/\r/g, &#x27;&#x27;).replace(/[\u0000-\u0009\u000b-\u001f]/g, &#x27;&#x27;).trim().slice(0, max); }
+function mail_(v) { v = txt_(v, 120).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) falla_(&#x27;Escribí un mail válido&#x27;); return v; }
+function pedir_(v, que, max) { v = txt_(v, max); if (!v) falla_(&#x27;Falta &#x27; + que); return v; }
+function fecha_(v, que) { v = txt_(v, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(new Date(v + &#x27;T12:00:00&#x27;).getTime())) falla_(&#x27;Revisá &#x27; + que); return v; }
+function url_(v) { v = txt_(v, 400); return /^https:\/\/[^\s&quot;&#x27;&lt;&gt;()]+$/.test(v) ? v : &#x27;&#x27;; }
+// Link al mapa: solo Google Maps, Apple Maps o Waze
+function mapa_(v) {
+  v = txt_(v, 600); if (!v) return &#x27;&#x27;;
+  const m = v.match(/https:\/\/[^\s&quot;&#x27;&lt;&gt;]+/), u = m ? m[0] : &#x27;&#x27;;
+  if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})|(www\.)?google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})\/maps|maps\.apple\.com|(www\.|ul\.)?waze\.com)([\/?]|$)/.test(u)) falla_(&#x27;El link del mapa tiene que ser de Google Maps. Si no lo tenés, dejalo vacío.&#x27;);
+  return u;
+}
+function info_(v) {
+  return (Array.isArray(v) ? v : []).slice(0, 15).map(function (x) { return { t: txt_(x &amp;&amp; x.t, 60), d: largo_(x &amp;&amp; x.d, 800) }; }).filter(function (x) { return x.t || x.d; });
+}
+// Foto de perfil: la que subio la persona, no los dibujos que ponia el sitio viejo (se repiten)
+function foto_(per) {
+  const a = url_(per &amp;&amp; per.avatar); if (!a) return &#x27;&#x27;;
+  if (!MEM._fotos) { MEM._fotos = {}; tabla_(&#x27;Personas&#x27;).forEach(function (x) { if (x.avatar) MEM._fotos[x.avatar] = (MEM._fotos[x.avatar] || 0) + 1; }); }
+  return MEM._fotos[a] &gt; 1 ? &#x27;&#x27; : a;
+}
+function fotoNueva_(v) { v = url_(v); return /^https:\/\/res\.cloudinary\.com\/dy9zeeo5g\/image\/upload\//.test(v) ? v : &#x27;&#x27;; }
+function color_(v) { v = txt_(v, 9); return /^#[0-9a-fA-F]{6}$/.test(v) ? v : &#x27;&#x27;; }
+function hoy_() { return Utilities.formatDate(new Date(), &#x27;America/Argentina/Buenos_Aires&#x27;, &#x27;yyyy-MM-dd&#x27;); }
+function lista_(v) { try { const a = JSON.parse(v || &#x27;[]&#x27;); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function esc_(v) { return String(v == null ? &#x27;&#x27; : v).replace(/[&amp;&lt;&gt;&quot;&#x27;]/g, function (c) { return &#x27;&amp;#&#x27; + c.charCodeAt(0) + &#x27;;&#x27;; }); }
+function slug_(nombre, hoja) {
+  const base = txt_(nombre, 60).toLowerCase().normalize(&#x27;NFD&#x27;).replace(/[\u0300-\u036f]/g, &#x27;&#x27;).replace(/[^a-z0-9]+/g, &#x27;-&#x27;).replace(/^-|-$/g, &#x27;&#x27;) || &#x27;arvet&#x27;;
+  let s = base, i = 2;
+  while (uno_(hoja, &#x27;slug&#x27;, s)) s = base + &#x27;-&#x27; + i++;
+  return s;
+}
+function mandar_(para, asunto, texto, boton, link) {
+  try {
+    if (MailApp.getRemainingDailyQuota() &lt; 1) return false;
+    MailApp.sendEmail({
+      to: para, subject: asunto, name: &#x27;ARVET Rugby&#x27;,
+      htmlBody: &#x27;&lt;div style=&quot;font-family:Arial,sans-serif;max-width:540px;margin:auto;padding:24px;font-size:18px;color:#10244a&quot;&gt;&#x27; + texto +
+        (link ? &#x27;&lt;p&gt;&lt;a href=&quot;&#x27; + esc_(link) + &#x27;&quot; style=&quot;display:inline-block;background:#12305f;color:#fff;padding:16px 28px;border-radius:12px;text-decoration:none;font-weight:bold&quot;&gt;&#x27; + esc_(boton) + &#x27;&lt;/a&gt;&lt;/p&gt;&#x27; : &#x27;&#x27;) +
+        &#x27;&lt;p style=&quot;font-size:14px;color:#5a6a85&quot;&gt;ARVET, hecho por rugbiers para rugbiers&lt;/p&gt;&lt;/div&gt;&#x27;
+    });
+    return true;
+  } catch (e) { console.error(&#x27;Mail: &#x27; + e); return false; }
+}
+
+/* ===================== ENTRAR (codigo al mail) ===================== */
+function secreto_() { return prop_(&#x27;SECRETO&#x27;) || prop_(&#x27;SECRETO&#x27;, Utilities.getUuid() + Utilities.getUuid()); }
+function firma_(t) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(t, secreto_())); }
+function igual_(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i &lt; a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+function esAdmin_(mail) { return ADMIN_MAILS.indexOf(mail) &gt;= 0; }
+// Freno: como mucho n veces en ese tiempo
+function freno_(k, n, seg) {
+  const c = CacheService.getScriptCache(); k = &#x27;f_&#x27; + firma_(k).slice(0, 30);
+  const v = Number(c.get(k) || 0);
+  if (v &gt;= n) falla_(&#x27;Demasiados intentos. Esperá un rato y probá de nuevo.&#x27;);
+  c.put(k, String(v + 1), seg);
+}
+function rolesDe_(personaId) { return tabla_(&#x27;Vinculos&#x27;).filter(function (v) { return v.personaId === personaId &amp;&amp; ROLES.indexOf(v.rol) &gt;= 0; }); }
+
+function pedirCodigo(p) {
+  const mail = mail_(p.mail), per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail);
+  freno_(&#x27;cod&#x27; + mail, 4, 1800);
+  const eq = tabla_(&#x27;Equipos&#x27;).some(function (e) { return e.pideMail === mail &amp;&amp; e.estado === &#x27;pendiente&#x27;; });
+  if (!esAdmin_(mail) &amp;&amp; !eq &amp;&amp; !(per &amp;&amp; (rolesDe_(per.id).length || esReferi_(per.id)))) return {};   // misma respuesta: no revela quien es responsable
+  const n = parseInt(Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 12), 16) % 1000000, cod = (&#x27;00000&#x27; + n).slice(-6);
+  CacheService.getScriptCache().put(&#x27;cod_&#x27; + mail, firma_(mail + &#x27;|&#x27; + cod), 900);
+  if (!mandar_(mail, cod + &#x27; es tu código de ARVET&#x27;, &#x27;&lt;p&gt;Tu código para entrar es:&lt;/p&gt;&lt;p style=&quot;font-size:40px;font-weight:bold;letter-spacing:6px&quot;&gt;&#x27; + cod + &#x27;&lt;/p&gt;&lt;p&gt;Vence en 15 minutos. Si no lo pediste, no hagas nada.&lt;/p&gt;&#x27;)) falla_(&#x27;Hoy no podemos mandar más mails. Probá mañana.&#x27;);
+  return {};
+}
+function entrar(p) {
+  const mail = mail_(p.mail), c = CacheService.getScriptCache();
+  freno_(&#x27;ent&#x27; + mail, 8, 900);
+  const g = c.get(&#x27;cod_&#x27; + mail);
+  if (!g || !igual_(g, firma_(mail + &#x27;|&#x27; + txt_(p.codigo, 10).replace(/\D/g, &#x27;&#x27;)))) falla_(&#x27;El código no es correcto o ya venció&#x27;);
+  c.remove(&#x27;cod_&#x27; + mail);
+  const d = Utilities.base64EncodeWebSafe(JSON.stringify({ m: mail, x: Date.now() + 180 * 86400000 }), Utilities.Charset.UTF_8);
+  return { pase: d + &#x27;.&#x27; + firma_(&#x27;pase|&#x27; + d) };
+}
+function sesion_(p) {
+  const a = String(p.pase || &#x27;&#x27;).split(&#x27;.&#x27;);
+  if (a.length !== 2 || !igual_(firma_(&#x27;pase|&#x27; + a[0]), a[1])) falla_(&#x27;Entrá de nuevo para seguir&#x27;, &#x27;ENTRAR&#x27;);
+  const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(a[0])).getDataAsString(&#x27;UTF-8&#x27;));
+  if (Date.now() &gt; d.x) falla_(&#x27;Entrá de nuevo para seguir&#x27;, &#x27;ENTRAR&#x27;);
+  const per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, d.m);
+  return { mail: d.m, per: per, admin: esAdmin_(d.m), equipos: (per ? rolesDe_(per.id).map(function (v) { return v.equipoId; }) : []).concat(esAdmin_(d.m) ? (uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, ARVET) || { id: [] }).id : []) };
+}
+function miEquipo_(p, equipoId) {
+  const s = sesion_(p), e = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, equipoId);
+  if (!e || !(s.admin || s.equipos.indexOf(e.id) &gt;= 0)) falla_(&#x27;No tenés permiso para hacer esto&#x27;);
+  if (e.estado !== &#x27;activo&#x27;) falla_(&#x27;Tu equipo todavía está en verificación&#x27;);
+  return e;
+}
+// Referato lo manejan sus encargados (y ARVET)
+function encargaRef_(s) { const e = ref_(); return !!e &amp;&amp; (s.admin || s.equipos.indexOf(e.id) &gt;= 0); }
+function miGrupo_(p, id) {
+  const e = ref_(); if (!e || e.id !== id) return miEquipo_(p, id);
+  if (!encargaRef_(sesion_(p))) falla_(&#x27;No tenés permiso para hacer esto&#x27;);
+  return e;
+}
+function miEncuentro_(p, id) { const en = uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, id); if (!en) falla_(&#x27;No encontramos ese encuentro&#x27;); miEquipo_(p, en.equipoId); return en; }
+// Encargado del equipo que participa, o el organizador
+function miParticipa_(p, id) {
+  const pa = uno_(&#x27;Participan&#x27;, &#x27;id&#x27;, id), s = sesion_(p);
+  if (!pa) falla_(&#x27;No encontramos ese equipo&#x27;);
+  const en = uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, pa.encuentroId);
+  if (!(s.admin || (pa.equipoId &amp;&amp; s.equipos.indexOf(pa.equipoId) &gt;= 0) || s.equipos.indexOf(en.equipoId) &gt;= 0)) falla_(&#x27;No tenés permiso para hacer esto&#x27;);
+  return { pa: pa, en: en, s: s, org: s.admin || s.equipos.indexOf(en.equipoId) &gt;= 0, enc: !!pa.equipoId &amp;&amp; s.equipos.indexOf(pa.equipoId) &gt;= 0 };
+}
+
+/* ===================== LO QUE VE CUALQUIERA ===================== */
+// Encuentros nacionales: los guardados mas los que organizo ARVET y ya se jugaron (se documentan solos)
+function nacionales_() {
+  if (MEM._nac) return MEM._nac;
+  const ar = uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, ARVET); if (!ar) return (MEM._nac = []);
+  const l = ar.nacionales ? lista_(ar.nacionales) : [{ id: &#x27;n1&#x27;, nombre: &#x27;1° Encuentro Nacional&#x27;, fecha: &#x27;2026-06-13&#x27;, lugar: ar.provincia, equipos: [], otros: [], fotos: lista_(ar.fotos) }], h = hoy_();
+  varios_(&#x27;Encuentros&#x27;, &#x27;equipoId&#x27;, ar.id).forEach(function (en) {
+    if (en.estado !== &#x27;activo&#x27; || en.fecha &gt;= h || l.some(function (x) { return x.id === en.id; })) return;
+    l.push({ id: en.id, nombre: en.nombre, fecha: en.fecha, lugar: en.lugar, equipos: varios_(&#x27;Participan&#x27;, &#x27;encuentroId&#x27;, en.id).filter(function (x) { return x.estado === &#x27;acepto&#x27;; }).map(function (x) { return x.equipoId; }), otros: [], fotos: url_(en.flyer) ? [en.flyer] : [], referis: lista_(en.referis) });
+  });
+  // la primera foto es el flyer. Los que se guardaron sin arbitros toman los del encuentro
+  l.forEach(function (x) { if (!Array.isArray(x.referis)) x.referis = lista_((uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, x.id) || {}).referis); });
+  return (MEM._nac = l.sort(function (a, b) { return a.fecha &lt; b.fecha ? 1 : -1; }));
+}
+function estrellas_(id) { return nacionales_().filter(function (x) { return x.equipos.indexOf(id) &gt;= 0; }).map(function (x) { return x.nombre + &#x27;, &#x27; + x.fecha.slice(0, 4); }).reverse(); }
+function estrellasRef_(id) { return nacionales_().filter(function (x) { return x.referis.indexOf(id) &gt;= 0; }).map(function (x) { return x.nombre + &#x27;, &#x27; + x.fecha.slice(0, 4); }).reverse(); }
+function eqCorto_(e, n) { return { slug: e.slug, nombre: e.nombre, pais: e.pais, provincia: e.provincia, ciudad: e.ciudad, logo: url_(e.logo), color: color_(e.color) || &#x27;#12305f&#x27;, jugadores: n || 0, estrellas: estrellas_(e.id) }; }
+function enCorto_(en) { const o = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, en.equipoId) || {}; return { slug: en.slug, nombre: en.nombre, fecha: en.fecha, hora: en.hora, lugar: en.lugar, flyer: url_(en.flyer), organiza: o.nombre || &#x27;&#x27;, nacional: o.slug === ARVET }; }
+function enLargo_(en) { const o = enCorto_(en); o.precio = Number(en.precio); o.incluye = lista_(en.incluye); o.paso = en.fecha &lt; hoy_(); o.mapa = en.mapa; o.info = lista_(en.info); o.deslinde = en.deslinde ? en.deslindeNombre || &#x27;Deslinde&#x27; : &#x27;&#x27;; o.referis = dirigen_(en).map(function (q) { return q.nombre; }); return o; }
+function activos_() { return tabla_(&#x27;Equipos&#x27;).filter(function (e) { return e.estado === &#x27;activo&#x27;; }); }
+
+function inicio() {
+  const n = {}; tabla_(&#x27;Vinculos&#x27;).forEach(function (v) { if (v.estado !== &#x27;espera&#x27;) n[v.equipoId] = (n[v.equipoId] || 0) + 1; });
+  const ar = uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, ARVET);
+  return { referato: refInicio_(), arvet: ar &amp;&amp; ar.estado === &#x27;activo&#x27; ? { nombre: ar.nombre, logo: url_(ar.logo), ultimo: (function (x) { return x ? { nombre: x.nombre, fecha: x.fecha, lugar: x.lugar, foto: x.fotos.map(url_).filter(String)[0] || &#x27;&#x27;, equipos: x.equipos.length + x.otros.length } : null; })(nacionales_()[0]) } : null, equipos: activos_().filter(function (e) { return e.slug !== ARVET; }).map(function (e) { return eqCorto_(e, n[e.id]); }).sort(function (a, b) { return b.jugadores - a.jugadores; }), encuentros: tabla_(&#x27;Encuentros&#x27;).filter(function (x) { return x.estado === &#x27;activo&#x27; &amp;&amp; x.fecha &gt;= hoy_(); }).sort(function (a, b) { return a.fecha &lt; b.fecha ? -1 : 1; }).slice(0, 12).map(enLargo_) };
+}
+function ficha(p) { const en = uno_(&#x27;Encuentros&#x27;, &#x27;slug&#x27;, txt_(p.slug)); if (!en || en.estado !== &#x27;activo&#x27;) falla_(&#x27;Este encuentro no existe o se canceló&#x27;); return enLargo_(en); }
+function equipo(p) {
+  const e = uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, txt_(p.slug));
+  if (!e || e.estado !== &#x27;activo&#x27;) falla_(&#x27;No encontramos ese equipo&#x27;);
+  const v = plantel_(e.id), per = {}, h = hoy_();
+  tabla_(&#x27;Personas&#x27;).forEach(function (x) { per[x.id] = x; });
+  // Los encuentros que vienen no son publicos: aca solo se cuentan los que ya se jugaron
+  const enc = varios_(&#x27;Participan&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (x) { return x.estado === &#x27;acepto&#x27;; }).map(function (x) { return uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, x.encuentroId); })
+    .filter(function (x) { return x &amp;&amp; x.estado === &#x27;activo&#x27; &amp;&amp; x.fecha &lt; h; });
+  const o = eqCorto_(e, v.length);
+  o.arvet = e.slug === ARVET; if (o.arvet) o.nacionales = nacionales_().map(function (x) { return { nombre: x.nombre, fecha: x.fecha, lugar: x.lugar, otros: x.otros, referis: x.referis.filter(esReferi_).map(function (id) { return (uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, id) || {}).nombre; }).filter(Boolean), fotos: x.fotos.map(url_).filter(String), equipos: x.equipos.map(function (id) { const q = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, id); return q &amp;&amp; { slug: q.slug, nombre: q.nombre, logo: url_(q.logo) }; }).filter(Boolean) }; }); o.descripcion = e.descripcion; o.historia = e.historia; o.fundacion = e.fundacion; o.instagram = e.instagram; o.jugados = enc.length;
+  o.fotos = lista_(e.fotos).map(url_).filter(String);
+  o.gente = v.map(function (x) { const q = per[x.personaId]; return q &amp;&amp; { nombre: q.nombre, avatar: foto_(q), rol: x.rol }; }).filter(Boolean)
+    .sort(function (a, b) { return (orden_(a.rol) - orden_(b.rol)) || (b.avatar ? 1 : 0) - (a.avatar ? 1 : 0) || a.nombre.localeCompare(b.nombre); });
+  o.pasados = enc.sort(function (a, b) { return a.fecha &gt; b.fecha ? -1 : 1; }).slice(0, 10).map(enCorto_);
+  return o;
+}
+function orden_(rol) { const i = [&#x27;Capitán&#x27;, &#x27;Sub Capitán&#x27;, &#x27;Manager&#x27;, &#x27;Sub Manager&#x27;, &#x27;Tesorero&#x27;, &#x27;Admin&#x27;].indexOf(rol); return i &lt; 0 ? 9 : i; }
+// Link de jugadores: cada equipo que acepto tiene el suyo
+function enlace_(link) {
+  const pa = uno_(&#x27;Participan&#x27;, &#x27;link&#x27;, txt_(link)), en = pa &amp;&amp; uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, pa.encuentroId);
+  if (!pa || pa.estado !== &#x27;acepto&#x27;) falla_(&#x27;Este link no sirve para anotarse. Pedile al encargado de tu equipo el link de los jugadores.&#x27;);
+  if (!en || en.estado !== &#x27;activo&#x27;) falla_(&#x27;Este encuentro se canceló&#x27;);
+  return { en: en, pa: pa };
+}
+function encuentro(p) {
+  const x = enlace_(p.slug), o = enLargo_(x.en), e = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, x.pa.equipoId);
+  o.equipo = e ? e.nombre : x.pa.nombre; o.lista = nombres_(x.pa);
+  return o;
+}
+function nombres_(pa) { return varios_(&#x27;Anotados&#x27;, &#x27;participaId&#x27;, pa.id).map(function (a) { return (uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, a.personaId) || {}).nombre || &#x27;&#x27;; }); }
+
+/* ===================== INVITACION (solo responsables) ===================== */
+function porInvita_(v) { const en = uno_(&#x27;Encuentros&#x27;, &#x27;invita&#x27;, txt_(v)); if (!en || en.estado !== &#x27;activo&#x27;) falla_(&#x27;Esta invitación no existe o el encuentro se canceló&#x27;); return en; }
+function mismaCuenta_(a, b) { const n = function (v) { return String(v || &#x27;&#x27;).toLowerCase().replace(/\s/g, &#x27;&#x27;); }; return !!n(a) &amp;&amp; n(a) === n(b); }
+function invitacion(p) {
+  const en = porInvita_(p.invita), o = enLargo_(en); let s = null;
+  if (p.pase) try { s = sesion_(p); } catch (e) { if (e.code !== &#x27;ENTRAR&#x27;) throw e; }
+  o.entro = !!s;
+  if (!s) return o;
+  o.nombreMio = s.per ? s.per.nombre : &#x27;&#x27;;
+  o.enVerificacion = tabla_(&#x27;Equipos&#x27;).filter(function (e) { return e.estado === &#x27;pendiente&#x27; &amp;&amp; e.pideMail === s.mail; }).map(function (e) { return e.nombre; });
+  o.equipos = s.equipos.filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (id) { return uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, id); }).filter(function (e) { return e &amp;&amp; e.estado === &#x27;activo&#x27; &amp;&amp; e.slug !== ARVET; }).map(function (e) {
+    const pa = varios_(&#x27;Participan&#x27;, &#x27;encuentroId&#x27;, en.id).find(function (x) { return x.equipoId === e.id; });
+    return { id: e.id, nombre: e.nombre, estado: pa ? pa.estado : &#x27;invitado&#x27;, participaId: pa ? pa.id : &#x27;&#x27;, link: pa &amp;&amp; pa.estado === &#x27;acepto&#x27; ? pa.link : &#x27;&#x27;, alias: (pa &amp;&amp; pa.alias) || e.alias, titular: (pa &amp;&amp; pa.titular) || e.titular, organiza: e.id === en.equipoId };
+  });
+  return o;
+}
+function cuenta_(p, en, equipoId) {
+  const d = { alias: pedir_(p.alias, &#x27;el alias&#x27;, 60), titular: pedir_(p.titular, &#x27;el dueño de la cuenta&#x27;, 80) };
+  if (equipoId !== en.equipoId &amp;&amp; mismaCuenta_(d.alias, en.alias)) falla_(&#x27;Ese es el alias del organizador. Poné el de tu equipo: tus jugadores te pagan a vos.&#x27;);
+  return d;
+}
+function invitar_(en, e, estado, d) { return agregar_(&#x27;Participan&#x27;, Object.assign({ encuentroId: en.id, equipoId: e.id, nombre: e.nombre, aviso: &#x27;0&#x27;, recibido: &#x27;0&#x27;, estado: estado, link: clave_() }, d || {})); }
+function responder(p) {
+  const en = porInvita_(p.invita), e = miEquipo_(p, p.equipoId);
+  if (en.fecha &lt; hoy_()) falla_(&#x27;Este encuentro ya pasó&#x27;);
+  let pa = varios_(&#x27;Participan&#x27;, &#x27;encuentroId&#x27;, en.id).find(function (x) { return x.equipoId === e.id; });
+  if (!p.va) {
+    if (pa &amp;&amp; (varios_(&#x27;Anotados&#x27;, &#x27;participaId&#x27;, pa.id).length || Number(pa.aviso) || Number(pa.recibido))) falla_(&#x27;Ya hay jugadores anotados. Hablalo con el organizador antes de bajarte.&#x27;);
+    if (pa) cambiar_(&#x27;Participan&#x27;, pa, { estado: &#x27;rechazo&#x27; }); else invitar_(en, e, &#x27;rechazo&#x27;);
+    return {};
+  }
+  const d = cuenta_(p, en, e.id);
+  if (pa) cambiar_(&#x27;Participan&#x27;, pa, Object.assign({ estado: &#x27;acepto&#x27; }, d)); else pa = invitar_(en, e, &#x27;acepto&#x27;, d);
+  cambiar_(&#x27;Equipos&#x27;, e, d);
+  return { link: pa.link, participaId: pa.id };
+}
+
+/* ===================== JUGADOR ===================== */
+function falta_(per) { return [&#x27;nombre&#x27;, &#x27;nac&#x27;, &#x27;dni&#x27;, &#x27;cel&#x27;].filter(function (c) { return !per || !per[c]; }); }
+function miLugar_(en, a) {
+  const pa = uno_(&#x27;Participan&#x27;, &#x27;id&#x27;, a.participaId), per = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, a.personaId);
+  return { anotado: true, nombre: per.nombre, equipo: pa.nombre, pideFirma: !!en.deslinde, firmo: !!a.firmado, delPlantel: !!pa.equipoId &amp;&amp; esDe_(per.id, pa.equipoId), espera: tabla_(&#x27;Vinculos&#x27;).some(function (v) { return v.equipoId === pa.equipoId &amp;&amp; v.personaId === per.id &amp;&amp; v.estado === &#x27;espera&#x27;; }), foto: foto_(per), pago: a.pago, efectivo: a.efectivo === &#x27;1&#x27;, precio: Number(en.precio), cobro: { alias: pa.alias, titular: pa.titular }, lista: nombres_(pa) };
+}
+// El plantel son los aprobados. Los que esperan el si del encargado van aparte
+function plantel_(equipoId) { return varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, equipoId).filter(function (v) { return v.estado !== &#x27;espera&#x27;; }); }
+function esDe_(personaId, equipoId) { return tabla_(&#x27;Vinculos&#x27;).some(function (v) { return v.equipoId === equipoId &amp;&amp; v.personaId === personaId; }); }
+function anotado_(x, mail) {
+  const per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail), a = per ? varios_(&#x27;Anotados&#x27;, &#x27;encuentroId&#x27;, x.en.id).find(function (a) { return a.personaId === per.id; }) : null;
+  if (a &amp;&amp; a.participaId !== x.pa.id) falla_(&#x27;Ya estás anotado en este encuentro con otro equipo. Si cambiás, pedile a ese encargado que te saque de su lista.&#x27;);
+  return a || null;
+}
+// Con el mail solo se ve el nombre. DNI, nacimiento y celular nunca vuelven al telefono.
+function buscarMail(p) {
+  const x = enlace_(p.slug), mail = mail_(p.mail), a = anotado_(x, mail);
+  freno_(&#x27;busca&#x27; + mail, 30, 900);
+  if (a) return miLugar_(x.en, a);
+  const per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail);
+  return { anotado: false, nombre: per ? per.nombre : &#x27;&#x27;, falta: falta_(per), tieneFoto: !!foto_(per), delEquipo: !!per &amp;&amp; esDe_(per.id, x.pa.equipoId) };
+}
+function datosPersona_(p, per, solo) {
+  const n = {}, f = falta_(per).filter(function (c) { return !solo || solo.indexOf(c) &gt;= 0; });
+  if (f.indexOf(&#x27;nombre&#x27;) &gt;= 0) { n.nombre = pedir_(p.nombre, &#x27;tu nombre completo&#x27;, 80); if (n.nombre.split(&#x27; &#x27;).length &lt; 2) falla_(&#x27;Poné nombre y apellido&#x27;); }
+  if (f.indexOf(&#x27;nac&#x27;) &gt;= 0) { n.nac = fecha_(p.nac, &#x27;la fecha de nacimiento&#x27;); if (n.nac &lt; &#x27;1920-01-01&#x27; || n.nac &gt; hoy_()) falla_(&#x27;Revisá la fecha de nacimiento&#x27;); }
+  if (f.indexOf(&#x27;dni&#x27;) &gt;= 0) { n.dni = txt_(p.dni, 20).replace(/[^0-9a-zA-Z]/g, &#x27;&#x27;); if (n.dni.length &lt; 6) falla_(&#x27;Revisá el DNI&#x27;); }
+  if (f.indexOf(&#x27;cel&#x27;) &gt;= 0 &amp;&amp; (p.cel || !p.sinCel)) { n.cel = txt_(p.cel, 25).replace(/[^\d+]/g, &#x27;&#x27;); if (n.cel.length &lt; 8) falla_(&#x27;Revisá el celular&#x27;); }
+  return n;
+}
+// invitado: juega con ese equipo solo esta vez y no entra al plantel. Los demas quedan a la espera del encargado
+function sumar_(en, pa, per, invitado, aprobado) {
+  const a = agregar_(&#x27;Anotados&#x27;, { encuentroId: en.id, participaId: pa.id, personaId: per.id, pago: PAGO.FALTA, efectivo: &#x27;0&#x27;, llave: Utilities.getUuid() });
+  if (pa.equipoId &amp;&amp; !invitado &amp;&amp; !esDe_(per.id, pa.equipoId)) agregar_(&#x27;Vinculos&#x27;, { equipoId: pa.equipoId, personaId: per.id, rol: &#x27;Jugador&#x27;, estado: aprobado ? &#x27;&#x27; : &#x27;espera&#x27; });
+  return a;
+}
+function anotarme(p) {
+  const x = enlace_(p.slug), en = x.en, mail = mail_(p.mail);
+  if (en.fecha &lt; hoy_()) falla_(&#x27;Este encuentro ya pasó&#x27;);
+  const ya = anotado_(x, mail);
+  if (ya) return miLugar_(en, ya);
+  let per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail);
+  const n = datosPersona_(p, per), f = fotoNueva_(p.avatar);
+  if (f &amp;&amp; !foto_(per)) n.avatar = f;
+  if (per) cambiar_(&#x27;Personas&#x27;, per, n); else { n.mail = mail; per = agregar_(&#x27;Personas&#x27;, n); }
+  MEM._fotos = null;
+  const a = sumar_(en, x.pa, per, p.delEquipo === &#x27;no&#x27;), r = miLugar_(en, a);
+  r.llave = a.llave;
+  return r;
+}
+function archivo_(d, que, word) {
+  const m = String(d || &#x27;&#x27;).match(/^data:(image\/jpeg|image\/png|image\/webp|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m || (!word &amp;&amp; /word/.test(m[1]))) falla_(&#x27;Mandá una foto o un PDF&#x27;);
+  if (m[2].length &gt; 6000000) falla_(&#x27;El archivo es muy pesado. Mandá una captura de pantalla.&#x27;);
+  let id = prop_(&#x27;CARPETA&#x27;);
+  if (!id) id = prop_(&#x27;CARPETA&#x27;, DriveApp.createFolder(&#x27;ARVET comprobantes&#x27;).getId());
+  return DriveApp.getFolderById(id).createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (que || &#x27;comprobante&#x27;) + &#x27;-&#x27; + Utilities.getUuid())).getId();
+}
+function pagoJugador(p) {
+  const x = enlace_(p.slug), en = x.en, a = anotado_(x, mail_(p.mail));
+  if (!a) falla_(&#x27;Primero anotate&#x27;);
+  if (a.pago === PAGO.PAGO) return miLugar_(en, a);
+  if (p.tipo === &#x27;efectivo&#x27;) cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.EFECTIVO });
+  else if (p.tipo === &#x27;transferencia&#x27;) cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.FALTA });
+  else { freno_(&#x27;sube&#x27; + a.id, 6, 3600); cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.COMPROBANTE, comprobante: archivo_(p.archivo) }); }
+  return miLugar_(en, a);
+}
+// Solo desde el telefono con el que se anoto (o lo saca el encargado)
+function meBajo(p) {
+  const a = uno_(&#x27;Anotados&#x27;, &#x27;llave&#x27;, txt_(p.llave));
+  if (!a) falla_(&#x27;Pedile al encargado de tu equipo que te saque de la lista&#x27;);
+  if (a.pago === PAGO.PAGO || a.pago === PAGO.COMPROBANTE) falla_(&#x27;Ya hay un pago tuyo. Hablalo con el encargado de tu equipo.&#x27;);
+  borrar_(&#x27;Anotados&#x27;, a);
+  return {};
+}
+
+// Su foto de perfil, desde el telefono con el que se anoto
+function miFoto(p) {
+  const a = uno_(&#x27;Anotados&#x27;, &#x27;llave&#x27;, txt_(p.llave)), f = fotoNueva_(p.avatar);
+  if (!a) falla_(&#x27;La foto se cambia desde el teléfono con el que te anotaste&#x27;);
+  if (!f) falla_(&#x27;No se pudo subir la foto&#x27;);
+  cambiar_(&#x27;Personas&#x27;, uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, a.personaId), { avatar: f }); MEM._fotos = null;
+  return miLugar_(uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, a.encuentroId), a);
+}
+/* ---------- deslinde: el organizador sube el papel, cada uno lo baja, lo firma y lo sube ---------- */
+function bajar_(id) { const b = DriveApp.getFileById(id).getBlob(); return &#x27;data:&#x27; + b.getContentType() + &#x27;;base64,&#x27; + Utilities.base64Encode(b.getBytes()); }
+function deslinde(p) {
+  const en = enlace_(p.slug).en;
+  if (!en.deslinde) falla_(&#x27;Este encuentro no pide deslinde&#x27;);
+  return { archivo: bajar_(en.deslinde), nombre: en.deslindeNombre || &#x27;Deslinde&#x27; };
+}
+function firmarDeslinde(p) {
+  const x = enlace_(p.slug), en = x.en, a = anotado_(x, mail_(p.mail));
+  if (!a) falla_(&#x27;Primero anotate&#x27;);
+  if (!en.deslinde) falla_(&#x27;Este encuentro no pide deslinde&#x27;);
+  freno_(&#x27;firma&#x27; + a.id, 6, 3600);
+  cambiar_(&#x27;Anotados&#x27;, a, { firmado: archivo_(p.archivo, &#x27;deslinde-firmado&#x27;) });
+  return miLugar_(en, a);
+}
+// Lo ven, lo suben por otro o lo piden de nuevo el organizador y el encargado de ese equipo
+function firmaDe_(p) { const a = uno_(&#x27;Anotados&#x27;, &#x27;id&#x27;, p.id); if (!a) falla_(&#x27;No está más en la lista&#x27;); miParticipa_(p, a.participaId); return a; }
+function verFirma(p) { const a = firmaDe_(p); if (!a.firmado) falla_(&#x27;Todavía no lo subió&#x27;); return { archivo: bajar_(a.firmado) }; }
+function subirFirma(p) { cambiar_(&#x27;Anotados&#x27;, firmaDe_(p), { firmado: archivo_(p.archivo, &#x27;deslinde-firmado&#x27;) }); return {}; }
+function pedirFirma(p) { cambiar_(&#x27;Anotados&#x27;, firmaDe_(p), { firmado: &#x27;&#x27; }); return {}; }
+
+/* ===================== LINK DE PLANTEL ===================== */
+function dePlantel_(link) { const e = uno_(&#x27;Equipos&#x27;, &#x27;link&#x27;, txt_(link)); if (!e || (e.estado !== &#x27;activo&#x27; &amp;&amp; e.slug !== REF) || e.slug === ARVET) falla_(&#x27;Este link no sirve. Pedile al encargado que te lo mande de nuevo.&#x27;); return e; }
+function lugar_(e, per) { const v = per &amp;&amp; tabla_(&#x27;Vinculos&#x27;).find(function (x) { return x.equipoId === e.id &amp;&amp; x.personaId === per.id; }); return !v ? &#x27;&#x27; : v.estado === &#x27;espera&#x27; ? &#x27;espera&#x27; : &#x27;si&#x27;; }
+function verPlantel(p) { const e = dePlantel_(p.slug); return { nombre: e.nombre, slug: e.slug, logo: url_(e.logo), color: color_(e.color) || &#x27;#12305f&#x27;, ciudad: e.ciudad, referato: e.slug === REF }; }
+// A los arbitros no se les pide DNI ni nacimiento: no hacen falta
+function pide_(e) { return e.slug === REF ? [&#x27;nombre&#x27;, &#x27;cel&#x27;] : null; }
+function buscarPlantel(p) {
+  const e = dePlantel_(p.slug), mail = mail_(p.mail), per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail);
+  freno_(&#x27;busca&#x27; + mail, 30, 900);
+  return { esta: lugar_(e, per), nombre: per ? per.nombre : &#x27;&#x27;, falta: falta_(per).filter(function (c) { return !pide_(e) || pide_(e).indexOf(c) &gt;= 0; }), tieneFoto: !!foto_(per) };
+}
+function sumarmePlantel(p) {
+  const e = dePlantel_(p.slug), mail = mail_(p.mail); let per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail);
+  const ya = lugar_(e, per); if (ya) return { esta: ya };
+  freno_(&#x27;plantel&#x27; + e.id, 120, 86400);
+  const de = e.slug === REF ? pedir_(p.lugar, &#x27;de dónde sos&#x27;, 60) : &#x27;&#x27;;
+  const n = datosPersona_(p, per, pide_(e)), f = fotoNueva_(p.avatar); if (f &amp;&amp; !foto_(per)) n.avatar = f;
+  if (per) cambiar_(&#x27;Personas&#x27;, per, n); else { n.mail = mail; per = agregar_(&#x27;Personas&#x27;, n); }
+  agregar_(&#x27;Vinculos&#x27;, { equipoId: e.id, personaId: per.id, rol: &#x27;Jugador&#x27;, estado: &#x27;espera&#x27;, lugar: de });
+  return { esta: &#x27;espera&#x27; };
+}
+function aprobarPlantel(p) {
+  const e = miGrupo_(p, p.equipoId), l = varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (v) { return v.estado === &#x27;espera&#x27; &amp;&amp; (p.todos || v.id === p.id); });
+  if (!l.length) falla_(&#x27;Ya no está a la espera&#x27;);
+  if (p.si) l.forEach(function (v) { cambiar_(&#x27;Vinculos&#x27;, v, { estado: &#x27;&#x27; }); }); else borrar_(&#x27;Vinculos&#x27;, l[0]);
+  if (p.si &amp;&amp; e.slug === REF) l.forEach(function (v) {
+    const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId);
+    if (q &amp;&amp; q.mail &amp;&amp; MailApp.getRemainingDailyQuota() &gt; RESERVA) mandar_(q.mail, &#x27;Ya estás en Referato de ARVET&#x27;, &#x27;&lt;p&gt;Hola &#x27; + esc_(q.nombre.split(&#x27; &#x27;)[0]) + &#x27;,&lt;/p&gt;&lt;p&gt;Ya figurás en la sección de los árbitros. Entrás con este mail, sin clave, y podés publicar novedades y ver los encuentros que dirigís.&lt;/p&gt;&#x27;, &#x27;Entrar&#x27;, SITIO + &#x27;/panel.html&#x27;);
+  });
+  return { n: l.length };
+}
+// El encargado corrige los datos de los suyos. El mail de un responsable no se toca: es su llave para entrar
+function editarJugador(p) {
+  const v = delPlantel_(p), per = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId), d = { nombre: pedir_(p.nombre, &#x27;el nombre completo&#x27;, 80) };
+  if (v.estado === &#x27;espera&#x27;) falla_(&#x27;Primero aprobalo&#x27;);
+  const ref = v.equipoId === (ref_() || {}).id;
+  if (d.nombre.split(&#x27; &#x27;).length &lt; 2) falla_(&#x27;Poné nombre y apellido&#x27;);
+  if (ref) cambiar_(&#x27;Vinculos&#x27;, v, { lugar: pedir_(p.lugar, &#x27;de dónde es&#x27;, 60) }); else {
+  d.nac = p.nac ? fecha_(p.nac, &#x27;la fecha de nacimiento&#x27;) : &#x27;&#x27;; if (d.nac &amp;&amp; (d.nac &lt; &#x27;1920-01-01&#x27; || d.nac &gt; hoy_())) falla_(&#x27;Revisá la fecha de nacimiento&#x27;);
+  d.dni = txt_(p.dni, 20).replace(/[^0-9a-zA-Z]/g, &#x27;&#x27;); if (d.dni &amp;&amp; d.dni.length &lt; 6) falla_(&#x27;Revisá el DNI&#x27;);
+  }
+  d.cel = txt_(p.cel, 25).replace(/[^\d+]/g, &#x27;&#x27;); if (d.cel &amp;&amp; d.cel.length &lt; 8) falla_(&#x27;Revisá el celular&#x27;);
+  const mail = p.mail === undefined ? per.mail : p.mail ? mail_(p.mail) : &#x27;&#x27;;
+  if (mail !== per.mail) {
+    if (entra_(per.id)) falla_(&#x27;Entra a su panel con ese mail: no se puede cambiar desde acá&#x27;);
+    if (mail &amp;&amp; uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail)) falla_(&#x27;Ese mail ya es de otra persona&#x27;);
+    d.mail = mail;
+  }
+  cambiar_(&#x27;Personas&#x27;, per, d); return {};
+}
+
+function guardarNacional(p) {
+  const ar = uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, ARVET), e = miEquipo_(p, ar &amp;&amp; ar.id), l = nacionales_().slice(), i = l.findIndex(function (x) { return x.id === p.id; });
+  if (i &lt; 0) falla_(&#x27;No encontramos ese encuentro nacional&#x27;);
+  const ids = activos_().map(function (x) { return x.id; }), v = function (x) { return Array.isArray(x) ? x : []; };
+  l[i] = { id: l[i].id, nombre: pedir_(p.nombre, &#x27;el nombre&#x27;, 80), fecha: fecha_(p.fecha, &#x27;la fecha&#x27;), lugar: pedir_(p.lugar, &#x27;el lugar&#x27;, 120), equipos: v(p.equipos).map(String).filter(function (x, k, a) { return ids.indexOf(x) &gt;= 0 &amp;&amp; x !== e.id &amp;&amp; a.indexOf(x) === k; }), otros: v(p.otros).slice(0, 60).map(function (x) { return txt_(x, 60); }).filter(String), fotos: v(p.fotos).slice(0, 24).map(url_).filter(String), referis: Array.isArray(p.referis) ? p.referis.map(String).filter(function (x, k, a) { return a.indexOf(x) === k &amp;&amp; esReferi_(x); }) : l[i].referis };
+  cambiar_(&#x27;Equipos&#x27;, e, { nacionales: JSON.stringify(l) }); MEM._nac = null; return {};
+}
+
+/* ===================== INVITAR POR MAIL ===================== */
+const RESERVA = 25;   // mails que se guardan para los codigos de entrada
+function mailsDe_(equipoId) {
+  return plantel_(equipoId).filter(function (v) { return ROLES.indexOf(v.rol) &gt;= 0; }).sort(function (a, b) { const o = [&#x27;Manager&#x27;, &#x27;Capitán&#x27;, &#x27;Admin&#x27;]; const i = function (x) { const k = o.indexOf(x.rol); return k &lt; 0 ? 9 : k; }; return i(a) - i(b); })
+    .map(function (v) { return (uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId) || {}).mail; }).filter(function (m, i, a) { return m &amp;&amp; a.indexOf(m) === i; });
+}
+function invitarEquipos(p) {
+  const en = miEncuentro_(p, p.id); if (en.fecha &lt; hoy_()) falla_(&#x27;Este encuentro ya pasó&#x27;);
+  const ids = Array.isArray(p.equipos) ? p.equipos.slice(0, 200).map(String) : [], o = enCorto_(en), ayer = new Date(Date.now() - 86400000).toISOString(), r = { equipos: 0, mails: 0, ya: [], sinMail: [], faltan: [] }, cola = [];
+  activos_().filter(function (e) { return e.slug !== ARVET &amp;&amp; e.id !== en.equipoId &amp;&amp; (p.todos || ids.indexOf(e.id) &gt;= 0); }).forEach(function (e) {
+    let pa = varios_(&#x27;Participan&#x27;, &#x27;encuentroId&#x27;, en.id).find(function (x) { return x.equipoId === e.id; });
+    if (pa &amp;&amp; (pa.estado !== &#x27;invitado&#x27; || pa.avisado &gt; ayer)) { r.ya.push(e.nombre); return; }
+    const m = mailsDe_(e.id); if (!m.length) { r.sinMail.push(e.nombre); return; }
+    if (!pa) pa = invitar_(en, e, &#x27;invitado&#x27;);
+    cola.push({ e: e, id: pa.id, m: m, ok: 0 });
+  });
+  // mientras salen los mails, los demas pueden seguir usando la web
+  SpreadsheetApp.flush(); TRABA.releaseLock();
+  let quedan = MailApp.getRemainingDailyQuota() - RESERVA;
+  const f = en.fecha.split(&#x27;-&#x27;).reverse().join(&#x27;/&#x27;) + (en.hora ? &#x27;, &#x27; + en.hora + &#x27; h&#x27; : &#x27;&#x27;);
+  // primero uno por equipo y despues los demas responsables, por si no alcanzan los mails del dia
+  for (let k = 0; k &lt; 6; k++) cola.forEach(function (c) {
+    if (!c.m[k] || quedan &lt; 1) return;
+    if (mandar_(c.m[k], &#x27;Invitan a &#x27; + c.e.nombre + &#x27; a &#x27; + en.nombre, &#x27;&lt;p&gt;Hola,&lt;/p&gt;&lt;p&gt;&lt;b&gt;&#x27; + esc_(o.organiza) + &#x27;&lt;/b&gt; invita a &lt;b&gt;&#x27; + esc_(c.e.nombre) + &#x27;&lt;/b&gt; a jugar &lt;b&gt;&#x27; + esc_(en.nombre) + &#x27;&lt;/b&gt;.&lt;/p&gt;&lt;p&gt;&#x27; + esc_(f) + &#x27;&lt;br&gt;&#x27; + esc_(en.lugar) + &#x27;&lt;br&gt;Oblea $&#x27; + esc_(en.precio) + &#x27;&lt;/p&gt;&lt;p&gt;Entrá, aceptá o rechazá y poné el alias donde te pagan tus jugadores. Ahí te damos el link para el grupo del equipo.&lt;/p&gt;&lt;p&gt;Este mail es para los responsables. No lo reenvíes a los jugadores.&lt;/p&gt;&#x27;, &#x27;Responder la invitación&#x27;, SITIO + &#x27;/invitacion.html?i=&#x27; + en.invita)) { quedan--; r.mails++; c.ok++; }
+  });
+  TRABA.waitLock(20000); MEM = {};
+  cola.forEach(function (c) { if (c.ok) { r.equipos++; cambiar_(&#x27;Participan&#x27;, uno_(&#x27;Participan&#x27;, &#x27;id&#x27;, c.id), { avisado: new Date().toISOString() }); } else r.faltan.push(c.e.nombre); });
+  return r;
+}
+
+/* ===================== EQUIPO NUEVO (lo aprueba ARVET) ===================== */
+function pedirEquipo(p) {
+  const mail = mail_(p.mail);
+  freno_(&#x27;eq&#x27; + mail, 3, 86400); freno_(&#x27;eqtodos&#x27;, 40, 86400);
+  const d = {
+    nombre: pedir_(p.nombre, &#x27;el nombre del equipo&#x27;, 60), pais: pedir_(p.pais, &#x27;el país&#x27;, 40), provincia: pedir_(p.provincia, &#x27;la provincia&#x27;, 60), ciudad: pedir_(p.ciudad, &#x27;la ciudad&#x27;, 60),
+    pideNombre: pedir_(p.tuNombre, &#x27;tu nombre&#x27;, 80), pideMail: mail, pideCel: pedir_(p.cel, &#x27;tu celular&#x27;, 25).replace(/[^\d+]/g, &#x27;&#x27;), logo: url_(p.logo), color: &#x27;#12305f&#x27;, fotos: &#x27;[]&#x27;, estado: &#x27;pendiente&#x27;
+  };
+  if (p.invita &amp;&amp; uno_(&#x27;Encuentros&#x27;, &#x27;invita&#x27;, txt_(p.invita))) d.invita = txt_(p.invita);
+  if (d.pideCel.length &lt; 8) falla_(&#x27;Revisá el celular&#x27;);
+  d.slug = slug_(d.nombre, &#x27;Equipos&#x27;); d.link = clave_();
+  agregar_(&#x27;Equipos&#x27;, d);
+  ADMIN_MAILS.forEach(function (m) {
+    mandar_(m, &#x27;Equipo nuevo para verificar: &#x27; + d.nombre, &#x27;&lt;p&gt;&lt;b&gt;&#x27; + esc_(d.nombre) + &#x27;&lt;/b&gt;, de &#x27; + esc_(d.ciudad + &#x27;, &#x27; + d.provincia + &#x27;, &#x27; + d.pais) + &#x27;&lt;/p&gt;&lt;p&gt;Lo pide &#x27; + esc_(d.pideNombre) + &#x27;&lt;br&gt;&#x27; + esc_(d.pideCel) + &#x27;&lt;br&gt;&#x27; + esc_(mail) + &#x27;&lt;/p&gt;&#x27;, &#x27;Verlo en ARVET&#x27;, SITIO + &#x27;/panel.html&#x27;);
+  });
+  return {};
+}
+function resolverEquipo(p) {
+  const s = sesion_(p), e = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, p.id);
+  if (!s.admin) falla_(&#x27;No tenés permiso para hacer esto&#x27;);
+  if (!e || e.estado !== &#x27;pendiente&#x27;) falla_(&#x27;Ese equipo ya fue revisado&#x27;);
+  if (!p.aprobar) { cambiar_(&#x27;Equipos&#x27;, e, { estado: &#x27;rechazado&#x27; }); return {}; }
+  const per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, e.pideMail) || agregar_(&#x27;Personas&#x27;, { mail: e.pideMail, nombre: e.pideNombre, cel: e.pideCel });
+  agregar_(&#x27;Vinculos&#x27;, { equipoId: e.id, personaId: per.id, rol: &#x27;Admin&#x27; });
+  cambiar_(&#x27;Equipos&#x27;, e, { estado: &#x27;activo&#x27; });
+  const en = e.invita ? uno_(&#x27;Encuentros&#x27;, &#x27;invita&#x27;, e.invita) : null, inv = en &amp;&amp; en.estado === &#x27;activo&#x27; &amp;&amp; en.fecha &gt;= hoy_();
+  if (inv) invitar_(en, e, &#x27;invitado&#x27;);
+  mandar_(e.pideMail, e.nombre + &#x27; ya está en ARVET&#x27;, &#x27;&lt;p&gt;Hola &#x27; + esc_(e.pideNombre) + &#x27;,&lt;/p&gt;&lt;p&gt;Ya verificamos &lt;b&gt;&#x27; + esc_(e.nombre) + &#x27;&lt;/b&gt;. Tu página está activa.&lt;/p&gt;&lt;p&gt;&#x27; + (inv ? &#x27;Te espera la invitación a &lt;b&gt;&#x27; + esc_(en.nombre) + &#x27;&lt;/b&gt;. &#x27; : &#x27;Ya podés organizar encuentros y ver los que vienen. &#x27;) + &#x27;Entrás con este mismo mail, sin clave.&lt;/p&gt;&#x27;, inv ? &#x27;Responder la invitación&#x27; : &#x27;Entrar a mi equipo&#x27;, SITIO + (inv ? &#x27;/invitacion.html?i=&#x27; + en.invita : &#x27;/panel.html&#x27;));
+  return {};
+}
+
+/* ===================== PANEL ===================== */
+function detallePa_(en, pa, conDni) {
+  const g = varios_(&#x27;Anotados&#x27;, &#x27;participaId&#x27;, pa.id).map(function (a) {
+    const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, a.personaId) || {}, o = { id: a.id, nombre: q.nombre, cel: q.cel, pago: a.pago, efectivo: a.efectivo === &#x27;1&#x27;, comprobante: !!a.comprobante, firmo: !!a.firmado };
+    if (conDni) { o.nac = q.nac; o.dni = q.dni; }
+    return o;
+  });
+  const precio = Number(en.precio), propio = pa.equipoId === en.equipoId, directo = propio &amp;&amp; mismaCuenta_(pa.alias, en.alias), pagos = g.filter(function (x) { return x.pago === PAGO.PAGO; }).length;
+  return { id: pa.id, equipoId: pa.equipoId, estado: pa.estado, link: pa.link, nombre: pa.nombre, alias: pa.alias, titular: pa.titular, propio: propio, directo: directo, gente: g, total: g.length * precio, recibido: directo ? pagos * precio : Number(pa.recibido || 0), aviso: Number(pa.aviso || 0) };
+}
+function panel(p) {
+  const s = sesion_(p), h = hoy_(), r = { admin: s.admin, nombre: s.per ? s.per.nombre : &#x27;&#x27;, cel: s.per ? s.per.cel : &#x27;&#x27;, equipos: [], abiertos: [], otros: [], pendientes: [], enVerificacion: [] };
+  if (s.admin) r.pendientes = tabla_(&#x27;Equipos&#x27;).filter(function (e) { return e.estado === &#x27;pendiente&#x27;; }).map(function (e) { return { id: e.id, nombre: e.nombre, lugar: [e.ciudad, e.provincia, e.pais].join(&#x27;, &#x27;), pide: e.pideNombre, mail: e.pideMail, cel: e.pideCel, creado: e.creado, logo: url_(e.logo) }; });
+  r.enVerificacion = tabla_(&#x27;Equipos&#x27;).filter(function (e) { return e.estado === &#x27;pendiente&#x27; &amp;&amp; e.pideMail === s.mail; }).map(function (e) { return e.nombre; });
+  s.equipos.filter(function (x, i, a) { return a.indexOf(x) === i; }).forEach(function (id) {
+    const e = uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, id);
+    if (!e || e.estado !== &#x27;activo&#x27;) return;
+    const o = { id: e.id };
+    [&#x27;slug&#x27;, &#x27;nombre&#x27;, &#x27;pais&#x27;, &#x27;provincia&#x27;, &#x27;ciudad&#x27;, &#x27;descripcion&#x27;, &#x27;historia&#x27;, &#x27;fundacion&#x27;, &#x27;instagram&#x27;, &#x27;logo&#x27;, &#x27;color&#x27;, &#x27;alias&#x27;, &#x27;titular&#x27;].forEach(function (c) { o[c] = e[c]; });
+    o.fotos = lista_(e.fotos);
+    o.responsables = varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (v) { return ROLES.indexOf(v.rol) &gt;= 0; }).map(function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId) || {}; return { id: v.id, nombre: q.nombre, mail: q.mail, rol: v.rol, yo: q.mail === s.mail }; });
+    o.link = e.link; o.arvet = e.slug === ARVET; if (o.arvet) o.nacionales = nacionales_();
+    o.espera = varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (v) { return v.estado === &#x27;espera&#x27;; }).map(function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId); return q &amp;&amp; { id: v.id, nombre: q.nombre, cel: q.cel, avatar: foto_(q) }; }).filter(Boolean);
+    o.plantel = plantel_(e.id).map(function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId); return q &amp;&amp; { id: v.id, nombre: q.nombre, rol: v.rol, avatar: foto_(q), nac: q.nac, dni: q.dni, cel: q.cel, mail: q.mail, fijo: entra_(q.id) }; }).filter(Boolean).sort(function (a, b) { return (orden_(a.rol) - orden_(b.rol)) || a.nombre.localeCompare(b.nombre); });
+    o.organiza = varios_(&#x27;Encuentros&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (x) { return x.estado === &#x27;activo&#x27; &amp;&amp; x.fecha &gt;= h; }).map(function (en) {
+      const c = enLargo_(en);
+      [&#x27;id&#x27;, &#x27;alias&#x27;, &#x27;titular&#x27;, &#x27;invita&#x27;, &#x27;contacto&#x27;].forEach(function (k) { c[k] = en[k]; });
+      c.dirigen = dirigen_(en).map(function (q) { return { id: q.id, nombre: q.nombre, cel: q.cel }; });
+      c.equipos = varios_(&#x27;Participan&#x27;, &#x27;encuentroId&#x27;, en.id).map(function (pa) { return detallePa_(en, pa, true); });
+      return c;
+    });
+    o.participa = varios_(&#x27;Participan&#x27;, &#x27;equipoId&#x27;, e.id).map(function (pa) {
+      const en = uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, pa.encuentroId);
+      if (!en || en.estado !== &#x27;activo&#x27; || en.fecha &lt; h || pa.estado === &#x27;rechazo&#x27;) return null;
+      const c = enLargo_(en); c.estado = pa.estado; c.invita = en.invita; c.pagarA = { alias: en.alias, titular: en.titular }; c.contacto = contacto_(en); c.lista = detallePa_(en, pa, false);
+      return c;
+    }).filter(Boolean);
+    r.equipos.push(o);
+  });
+  r.referato = refPanel_(s);
+  if (r.equipos.length) r.referis = referis_().map(function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId) || {}; return { id: q.id, nombre: q.nombre, lugar: v.lugar }; }).filter(function (x) { return x.id; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+  if (r.equipos.length) r.otros = activos_().filter(function (e) { return e.slug !== ARVET; }).map(function (e) { return { id: e.id, nombre: e.nombre, lugar: [e.ciudad, e.provincia].filter(String).join(&#x27;, &#x27;), tiene: mailsDe_(e.id).length &gt; 0 }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+  // Los que vienen, para pedir lugar. Solo los ve quien tiene un equipo aprobado
+  if (r.equipos.length) r.abiertos = tabla_(&#x27;Encuentros&#x27;).filter(function (en) {
+    return en.estado === &#x27;activo&#x27; &amp;&amp; en.fecha &gt;= h &amp;&amp; s.equipos.indexOf(en.equipoId) &lt; 0 &amp;&amp; !tabla_(&#x27;Participan&#x27;).some(function (x) { return x.encuentroId === en.id &amp;&amp; x.estado !== &#x27;rechazo&#x27; &amp;&amp; s.equipos.indexOf(x.equipoId) &gt;= 0; });
+  }).sort(function (a, b) { return a.fecha &lt; b.fecha ? -1 : 1; }).slice(0, 20).map(function (en) { const c = enCorto_(en); c.contacto = contacto_(en); return c; });
+  return r;
+}
+function contacto_(en) {
+  if (en.contacto) return { nombre: en.contactoNombre, cel: en.contacto };
+  const q = varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, en.equipoId).filter(function (v) { return ROLES.indexOf(v.rol) &gt;= 0; }).map(function (v) { return uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId); }).find(function (x) { return x &amp;&amp; x.cel; });
+  return q ? { nombre: q.nombre, cel: q.cel } : { nombre: &#x27;&#x27;, cel: &#x27;&#x27; };
+}
+// Si cambia el papel, lo que ya firmaron no vale para el nuevo
+function papel_(p, d) {
+  if (p.deslindeArchivo) { d.deslinde = archivo_(p.deslindeArchivo, &#x27;deslinde&#x27;, true); d.deslindeNombre = txt_(p.deslindeNombre, 80).replace(/[\\/:*?&quot;&lt;&gt;|]/g, &#x27;&#x27;) || &#x27;Deslinde&#x27;; }
+  else if (p.sacarDeslinde) { d.deslinde = &#x27;&#x27;; d.deslindeNombre = &#x27;&#x27;; }
+}
+function guardarEncuentro(p) {
+  const d = {
+    nombre: pedir_(p.nombre, &#x27;el nombre&#x27;, 80), fecha: fecha_(p.fecha, &#x27;la fecha&#x27;), hora: txt_(p.hora, 5), lugar: pedir_(p.lugar, &#x27;el lugar&#x27;, 120), precio: String(Math.round(Number(p.precio))),
+    incluye: JSON.stringify((Array.isArray(p.incluye) ? p.incluye : []).slice(0, 12).map(function (x) { return txt_(x, 30); }).filter(String)), alias: pedir_(p.alias, &#x27;el alias&#x27;, 60), titular: pedir_(p.titular, &#x27;el dueño de la cuenta&#x27;, 80), flyer: url_(p.flyer), mapa: mapa_(p.mapa), info: JSON.stringify(info_(p.info))
+  };
+  if (!(Number(d.precio) &gt;= 0)) falla_(&#x27;Revisá el precio&#x27;);
+  d.contacto = txt_(p.contacto, 25).replace(/[^\d+]/g, &#x27;&#x27;); if (d.contacto.length &lt; 8) falla_(&#x27;Revisá tu WhatsApp&#x27;);
+  const yo = sesion_(p).per; if (yo) d.contactoNombre = yo.nombre;
+  if (d.fecha &lt; hoy_()) falla_(&#x27;La fecha ya pasó&#x27;);
+  if (Array.isArray(p.referis)) d.referis = JSON.stringify(p.referis.map(String).filter(function (x, i, a) { return a.indexOf(x) === i &amp;&amp; esReferi_(x); }).slice(0, 20));
+  if (p.id) {
+    const en = miEncuentro_(p, p.id);
+    if (d.precio !== en.precio &amp;&amp; varios_(&#x27;Anotados&#x27;, &#x27;encuentroId&#x27;, en.id).some(function (a) { return a.pago === PAGO.PAGO || a.pago === PAGO.COMPROBANTE; })) falla_(&#x27;Ya hay pagos: el precio no se puede cambiar&#x27;);
+    papel_(p, d);
+    if (d.deslinde !== undefined) varios_(&#x27;Anotados&#x27;, &#x27;encuentroId&#x27;, en.id).forEach(function (a) { if (a.firmado) cambiar_(&#x27;Anotados&#x27;, a, { firmado: &#x27;&#x27; }); });
+    const antes = lista_(en.referis); cambiar_(&#x27;Encuentros&#x27;, en, d); avisarReferis_(en, antes);
+    return { slug: en.slug };
+  }
+  const e = miEquipo_(p, p.equipoId);
+  d.equipoId = e.id; d.slug = slug_(d.nombre, &#x27;Encuentros&#x27;); d.estado = &#x27;activo&#x27;; d.invita = clave_(); papel_(p, d);
+  const nuevo = agregar_(&#x27;Encuentros&#x27;, d); avisarReferis_(nuevo, []); if (e.slug !== ARVET) invitar_(nuevo, e, &#x27;invitado&#x27;);   // su propio equipo tambien tiene que aceptar y poner su cuenta
+  return { slug: d.slug };
+}
+function cancelarEncuentro(p) { cambiar_(&#x27;Encuentros&#x27;, miEncuentro_(p, p.id), { estado: &#x27;cancelado&#x27; }); return {}; }
+
+// Pago de un jugador: lo confirma solo el encargado de su equipo. El organizador lo ve.
+function pagoDe_(p) {
+  const a = uno_(&#x27;Anotados&#x27;, &#x27;id&#x27;, p.id);
+  if (!a) falla_(&#x27;No está más en la lista&#x27;);
+  const m = miParticipa_(p, a.participaId);
+  if (!m.enc) falla_(&#x27;El pago lo confirma el encargado de ese equipo&#x27;);
+  return { a: a, m: m };
+}
+function confirmarJugador(p) {
+  const a = pagoDe_(p).a;
+  if (p.como === &#x27;si&#x27;) cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.PAGO, efectivo: &#x27;0&#x27; });
+  else if (p.como === &#x27;efectivo&#x27;) cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.PAGO, efectivo: &#x27;1&#x27; });
+  else cambiar_(&#x27;Anotados&#x27;, a, { pago: PAGO.FALTA, efectivo: &#x27;0&#x27;, comprobante: &#x27;&#x27; });
+  return {};
+}
+function quitarJugador(p) { borrar_(&#x27;Anotados&#x27;, pagoDe_(p).a); return {}; }
+function anotarOtro(p) {
+  const m = miParticipa_(p, p.participaId); if (!m.enc) falla_(&#x27;Lo anota el encargado de ese equipo&#x27;);
+  p.sinCel = true;
+  sumar_(m.en, m.pa, agregar_(&#x27;Personas&#x27;, datosPersona_(p, null)), false, true);
+  return {};
+}
+function ponerCobro(p) {
+  const m = miParticipa_(p, p.participaId);
+  if (!m.enc) falla_(&#x27;Lo cambia el encargado del equipo&#x27;);
+  const d = cuenta_(p, m.en, m.pa.equipoId);
+  cambiar_(&#x27;Participan&#x27;, m.pa, d);
+  cambiar_(&#x27;Equipos&#x27;, uno_(&#x27;Equipos&#x27;, &#x27;id&#x27;, m.pa.equipoId), d);
+  return {};
+}
+function pagarOrganizador(p) {
+  const m = miParticipa_(p, p.participaId);
+  if (!m.enc) falla_(&#x27;Lo paga el encargado del equipo&#x27;);
+  const debe = varios_(&#x27;Anotados&#x27;, &#x27;participaId&#x27;, m.pa.id).length * Number(m.en.precio) - Number(m.pa.recibido || 0);
+  if (debe &lt;= 0) falla_(&#x27;No hay nada para pagar&#x27;);
+  cambiar_(&#x27;Participan&#x27;, m.pa, { aviso: String(debe), comprobante: archivo_(p.archivo) });
+  return {};
+}
+function confirmarEquipo(p) {
+  const m = miParticipa_(p, p.participaId);
+  if (!m.org) falla_(&#x27;Lo confirma el organizador&#x27;);
+  if (!Number(m.pa.aviso)) falla_(&#x27;No hay un pago para confirmar&#x27;);
+  cambiar_(&#x27;Participan&#x27;, m.pa, p.si ? { recibido: String(Number(m.pa.recibido || 0) + Number(m.pa.aviso)), aviso: &#x27;0&#x27; } : { aviso: &#x27;0&#x27;, comprobante: &#x27;&#x27; });
+  return {};
+}
+function verComprobante(p) {
+  let id;
+  if (p.anotadoId) id = firmaDe_({ pase: p.pase, id: p.anotadoId }).comprobante;
+  else { id = miParticipa_(p, p.participaId).pa.comprobante; }
+  if (!id) falla_(&#x27;No hay comprobante&#x27;);
+  return { archivo: bajar_(id) };
+}
+function guardarEquipo(p) {
+  const e = miEquipo_(p, p.id), d = {};
+  if (p.descripcion !== undefined) d.descripcion = largo_(p.descripcion, 300);
+  if (p.historia !== undefined) d.historia = largo_(p.historia, 3000);
+  if (p.fundacion !== undefined) d.fundacion = txt_(p.fundacion, 60);
+  if (p.instagram !== undefined) d.instagram = txt_(p.instagram, 60);
+  if (p.logo !== undefined) d.logo = url_(p.logo);
+  if (p.color !== undefined &amp;&amp; color_(p.color)) d.color = p.color;
+  if (Array.isArray(p.fotos)) d.fotos = JSON.stringify(p.fotos.slice(0, 8).map(url_).filter(String));
+  cambiar_(&#x27;Equipos&#x27;, e, d);
+  return {};
+}
+function ponerResponsable(p) {
+  const e = miGrupo_(p, p.equipoId), mail = mail_(p.mail), ref = e.slug === REF;
+  if (ref) p.rol = &#x27;Encargado&#x27;; else if (p.rol === &#x27;Encargado&#x27;) falla_(&#x27;Elegí qué hace&#x27;);
+  if (ROLES.indexOf(p.rol) &lt; 0) falla_(&#x27;Elegí qué hace&#x27;);
+  const per = uno_(&#x27;Personas&#x27;, &#x27;mail&#x27;, mail) || agregar_(&#x27;Personas&#x27;, { mail: mail, nombre: pedir_(p.nombre, &#x27;su nombre&#x27;, 80) });
+  const v = tabla_(&#x27;Vinculos&#x27;).find(function (x) { return x.equipoId === e.id &amp;&amp; x.personaId === per.id; });
+  if (v) cambiar_(&#x27;Vinculos&#x27;, v, { rol: p.rol, estado: &#x27;&#x27; }); else agregar_(&#x27;Vinculos&#x27;, { equipoId: e.id, personaId: per.id, rol: p.rol });
+  if (ref) { mandar_(mail, &#x27;Sos encargado de Referato en ARVET&#x27;, &#x27;&lt;p&gt;Hola &#x27; + esc_(per.nombre) + &#x27;,&lt;/p&gt;&lt;p&gt;Te sumaron como encargado de &lt;b&gt;Referato&lt;/b&gt;: aprobás a los árbitros y mantenés el reglamento. Entrás con este mail, sin clave.&lt;/p&gt;&#x27;, &#x27;Entrar a Referato&#x27;, SITIO + &#x27;/panel.html&#x27;); return {}; }
+  mandar_(mail, &#x27;Sos &#x27; + p.rol + &#x27; de &#x27; + e.nombre + &#x27; en ARVET&#x27;, &#x27;&lt;p&gt;Hola &#x27; + esc_(per.nombre) + &#x27;,&lt;/p&gt;&lt;p&gt;Te sumaron como &lt;b&gt;&#x27; + esc_(p.rol) + &#x27;&lt;/b&gt; de &lt;b&gt;&#x27; + esc_(e.nombre) + &#x27;&lt;/b&gt;. Entrás con este mail, sin clave.&lt;/p&gt;&#x27;, &#x27;Entrar a mi equipo&#x27;, SITIO + &#x27;/panel.html&#x27;);
+  return {};
+}
+function quitarResponsable(p) {
+  const v = uno_(&#x27;Vinculos&#x27;, &#x27;id&#x27;, p.id);
+  if (!v) return {};
+  const ref = miGrupo_(p, v.equipoId).slug === REF;
+  if (!ref &amp;&amp; varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, v.equipoId).filter(function (x) { return ROLES.indexOf(x.rol) &gt;= 0; }).length &lt; 2) falla_(&#x27;El equipo necesita al menos un responsable&#x27;);
+  if (ref &amp;&amp; !v.lugar) borrar_(&#x27;Vinculos&#x27;, v); else cambiar_(&#x27;Vinculos&#x27;, v, { rol: &#x27;Jugador&#x27; });
+  return {};
+}
+
+function delPlantel_(p) { const v = uno_(&#x27;Vinculos&#x27;, &#x27;id&#x27;, p.id); if (!v) falla_(&#x27;No está más en la lista&#x27;); miGrupo_(p, v.equipoId); return v; }
+function quitarPlantel(p) { const v = delPlantel_(p); if (ROLES.indexOf(v.rol) &gt;= 0) falla_(&#x27;Es responsable: primero sacale el acceso&#x27;); borrar_(&#x27;Vinculos&#x27;, v); return {}; }
+function fotoPlantel(p) { const v = delPlantel_(p), f = fotoNueva_(p.avatar); if (!f) falla_(&#x27;No se pudo subir la foto&#x27;); cambiar_(&#x27;Personas&#x27;, uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId), { avatar: f }); return {}; }
+
+/* ===================== REFERATO ===================== */
+function ref_() { return uno_(&#x27;Equipos&#x27;, &#x27;slug&#x27;, REF); }
+// Un encargado que no dijo de donde es, solo administra: no figura como arbitro
+function referis_() { const e = ref_(); return e ? plantel_(e.id).filter(function (v) { return v.rol !== &#x27;Encargado&#x27; || v.lugar; }) : []; }
+function esReferi_(personaId) { return referis_().some(function (v) { return v.personaId === personaId; }); }
+// Usa su mail para entrar a algun panel: nadie mas se lo puede cambiar
+function entra_(personaId) { return rolesDe_(personaId).length &gt; 0 || esReferi_(personaId); }
+function dirigen_(en) { return lista_(en.referis).filter(esReferi_).map(function (id) { return uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, id); }).filter(Boolean); }
+function avisarReferis_(en, antes) {
+  const o = enCorto_(en), k = contacto_(en);
+  dirigen_(en).forEach(function (q) {
+    if (antes.indexOf(q.id) &gt;= 0 || !q.mail || MailApp.getRemainingDailyQuota() &lt;= RESERVA) return;
+    mandar_(q.mail, &#x27;Dirigís &#x27; + en.nombre, &#x27;&lt;p&gt;Hola &#x27; + esc_(q.nombre.split(&#x27; &#x27;)[0]) + &#x27;,&lt;/p&gt;&lt;p&gt;&lt;b&gt;&#x27; + esc_(o.organiza) + &#x27;&lt;/b&gt; te puso como árbitro de &lt;b&gt;&#x27; + esc_(en.nombre) + &#x27;&lt;/b&gt;.&lt;/p&gt;&lt;p&gt;&#x27; + esc_(en.fecha.split(&#x27;-&#x27;).reverse().join(&#x27;/&#x27;) + (en.hora ? &#x27;, &#x27; + en.hora + &#x27; h&#x27; : &#x27;&#x27;)) + &#x27;&lt;br&gt;&#x27; + esc_(en.lugar) + &#x27;&lt;/p&gt;&#x27; + (k.cel ? &#x27;&lt;p&gt;Contacto: &#x27; + esc_(k.nombre) + &#x27;, &#x27; + esc_(k.cel) + &#x27;&lt;/p&gt;&#x27; : &#x27;&#x27;) + &#x27;&lt;p&gt;Si no podés ir, entrá y avisá con un toque.&lt;/p&gt;&#x27;, &#x27;Ver mis encuentros&#x27;, SITIO + &#x27;/panel.html&#x27;);
+  });
+}
+function novedad_(x) { return { id: x.id, tipo: x.tipo, titulo: x.titulo, texto: x.texto, fecha: x.fecha, hora: x.hora, lugar: x.lugar, link: url_(x.link), fotos: lista_(x.fotos).map(url_).filter(String), publicado: x.creado.slice(0, 10), autor: (uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, x.personaId) || {}).nombre || &#x27;&#x27; }; }
+// Primero lo que viene, lo mas cercano arriba. Despues lo demas, lo ultimo arriba
+function novedades_() {
+  const h = hoy_(), l = tabla_(&#x27;Novedades&#x27;), viene = l.filter(function (x) { return x.fecha &gt;= h; }).sort(function (a, b) { return a.fecha &lt; b.fecha ? -1 : 1; });
+  return viene.concat(l.filter(function (x) { return !(x.fecha &gt;= h); }).sort(function (a, b) { return (a.fecha || a.creado) &lt; (b.fecha || b.creado) ? 1 : -1; }));
+}
+function reglas_() { return tabla_(&#x27;Reglas&#x27;).sort(function (a, b) { return Number(a.orden) - Number(b.orden); }).map(function (x) { return { id: x.id, titulo: x.titulo, texto: x.texto, cambio: x.cambio }; }); }
+// Los encuentros ya jugados con sus arbitros. En los nacionales vale lo que dice el panel de ARVET
+function dirigidos_() {
+  const h = hoy_(), N = nacionales_(), ids = N.map(function (x) { return x.id; });
+  return N.map(function (x) { return x.referis; }).concat(tabla_(&#x27;Encuentros&#x27;).filter(function (en) { return en.estado === &#x27;activo&#x27; &amp;&amp; en.fecha &lt; h &amp;&amp; ids.indexOf(en.id) &lt; 0; }).map(function (en) { return lista_(en.referis); }));
+}
+function jugados_() { const n = {}; dirigidos_().forEach(function (l) { l.forEach(function (id) { n[id] = (n[id] || 0) + 1; }); }); return n; }
+function caras_() {
+  const n = jugados_();
+  return referis_().map(function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId); return q &amp;&amp; { nombre: q.nombre, avatar: foto_(q), lugar: v.lugar, dirigio: n[q.id] || 0, estrellas: estrellasRef_(q.id) }; }).filter(Boolean)
+    .sort(function (a, b) { return (b.estrellas.length - a.estrellas.length) || (b.dirigio - a.dirigio) || (b.avatar ? 1 : 0) - (a.avatar ? 1 : 0) || a.nombre.localeCompare(b.nombre); });
+}
+function refInicio_() {
+  const c = caras_(), h = hoy_(); if (!c.length) return null;
+  const x = novedades_()[0], k = c.filter(function (q) { return q.avatar; });
+  return { n: c.length, caras: (k.length &gt; 2 ? k : c).slice(0, 7).map(function (q) { return { nombre: q.nombre, avatar: q.avatar }; }), reglas: tabla_(&#x27;Reglas&#x27;).length, nota: x ? { tipo: x.tipo, titulo: x.titulo, fecha: x.fecha, viene: x.fecha &gt;= h } : null };
+}
+function referato() {
+  const h = hoy_();
+  return { gente: caras_(), dirigidos: dirigidos_().filter(function (l) { return l.some(esReferi_); }).length, reglas: reglas_().map(function (x) { return { titulo: x.titulo, texto: x.texto, cambio: x.cambio }; }), novedades: novedades_().slice(0, 40).map(function (x) { const o = novedad_(x); o.viene = x.fecha &gt;= h; return o; }),
+    encuentros: tabla_(&#x27;Encuentros&#x27;).filter(function (en) { return en.estado === &#x27;activo&#x27; &amp;&amp; en.fecha &gt;= h &amp;&amp; dirigen_(en).length; }).sort(function (a, b) { return a.fecha &lt; b.fecha ? -1 : 1; }).slice(0, 8).map(function (en) { const o = enCorto_(en); o.referis = dirigen_(en).map(function (q) { return q.nombre; }); return o; }) };
+}
+function refPanel_(s) {
+  const e = ref_(), enc = encargaRef_(s), yo = e &amp;&amp; s.per &amp;&amp; plantel_(e.id).find(function (v) { return v.personaId === s.per.id; });
+  if (!e || !(enc || yo)) return null;
+  const h = hoy_(), n = jugados_(), o = { id: e.id, nombre: &#x27;Referato&#x27;, referato: true, encarga: enc, espera: [], gente: [], propuestas: [], dirige: [] };
+  if (yo) {
+    o.yo = { nombre: s.per.nombre, lugar: yo.lugar, avatar: foto_(s.per), dirigio: n[s.per.id] || 0, estrellas: estrellasRef_(s.per.id) };
+    o.dirige = tabla_(&#x27;Encuentros&#x27;).filter(function (en) { return en.estado === &#x27;activo&#x27; &amp;&amp; en.fecha &gt;= h &amp;&amp; lista_(en.referis).indexOf(s.per.id) &gt;= 0; }).sort(function (a, b) { return a.fecha &lt; b.fecha ? -1 : 1; }).map(function (en) { const c = enCorto_(en); c.id = en.id; c.contacto = contacto_(en); return c; });
+  }
+  o.novedades = novedades_().map(function (x) { const c = novedad_(x); c.mia = enc || (!!s.per &amp;&amp; x.personaId === s.per.id); return c; });
+  o.reglas = reglas_();
+  if (enc) {
+    const g = function (v) { const q = uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, v.personaId); return q &amp;&amp; { id: v.id, nombre: q.nombre, lugar: v.lugar, cel: q.cel, mail: q.mail, avatar: foto_(q), encarga: v.rol === &#x27;Encargado&#x27;, yo: q.mail === s.mail, dirigio: n[q.id] || 0 }; };
+    o.link = e.link;
+    o.espera = varios_(&#x27;Vinculos&#x27;, &#x27;equipoId&#x27;, e.id).filter(function (v) { return v.estado === &#x27;espera&#x27;; }).map(g).filter(Boolean);
+    o.gente = plantel_(e.id).map(g).filter(Boolean).sort(function (a, b) { return (b.encarga ? 1 : 0) - (a.encarga ? 1 : 0) || a.nombre.localeCompare(b.nombre); });
+    o.propuestas = tabla_(&#x27;Propuestas&#x27;).map(function (x) { return { id: x.id, regla: x.regla, texto: x.texto, de: (uno_(&#x27;Personas&#x27;, &#x27;id&#x27;, x.personaId) || {}).nombre || &#x27;&#x27; }; });
+  }
+  return o;
+}
+// Arbitro aprobado o encargado. solo: unicamente encargados
+function soyRef_(p, solo) {
+  const s = sesion_(p), enc = encargaRef_(s);
+  if (!enc &amp;&amp; (solo || !s.per || !esReferi_(s.per.id))) falla_(&#x27;No tenés permiso para hacer esto&#x27;);
+  return { s: s, enc: enc, id: s.per ? s.per.id : &#x27;&#x27; };
+}
+const TIPOS = [&#x27;Capacitación&#x27;, &#x27;Charla&#x27;, &#x27;Jugada para analizar&#x27;, &#x27;Novedad&#x27;];
+function guardarNovedad(p) {
+  const y = soyRef_(p), d = { tipo: TIPOS.indexOf(p.tipo) &gt;= 0 ? p.tipo : &#x27;Novedad&#x27;, titulo: pedir_(p.titulo, &#x27;el título&#x27;, 90), texto: largo_(p.texto, 4000), fecha: p.fecha ? fecha_(p.fecha, &#x27;la fecha&#x27;) : &#x27;&#x27;, hora: p.fecha ? txt_(p.hora, 5) : &#x27;&#x27;, lugar: txt_(p.lugar, 120), link: txt_(p.link, 400), fotos: JSON.stringify((Array.isArray(p.fotos) ? p.fotos : []).slice(0, 8).map(fotoNueva_).filter(String)) };
+  if (d.link &amp;&amp; !url_(d.link)) falla_(&#x27;El link tiene que empezar con https://&#x27;);
+  if (p.id) {
+    const x = uno_(&#x27;Novedades&#x27;, &#x27;id&#x27;, p.id); if (!x) falla_(&#x27;Esa novedad ya no está&#x27;);
+    if (!y.enc &amp;&amp; x.personaId !== y.id) falla_(&#x27;La edita el que la publicó o un encargado&#x27;);
+    cambiar_(&#x27;Novedades&#x27;, x, d); return {};
+  }
+  freno_(&#x27;nov&#x27; + y.s.mail, 15, 86400); d.personaId = y.id; agregar_(&#x27;Novedades&#x27;, d); return {};
+}
+function borrarNovedad(p) {
+  const y = soyRef_(p), x = uno_(&#x27;Novedades&#x27;, &#x27;id&#x27;, p.id); if (!x) return {};
+  if (!y.enc &amp;&amp; x.personaId !== y.id) falla_(&#x27;La borra el que la publicó o un encargado&#x27;);
+  borrar_(&#x27;Novedades&#x27;, x); return {};
+}
+function guardarRegla(p) {
+  soyRef_(p, true); const d = { titulo: pedir_(p.titulo, &#x27;el título&#x27;, 90), texto: largo_(p.texto, 8000), cambio: hoy_() };
+  if (!d.texto) falla_(&#x27;Falta el texto&#x27;);
+  if (p.id) { const x = uno_(&#x27;Reglas&#x27;, &#x27;id&#x27;, p.id); if (!x) falla_(&#x27;Ese punto ya no está&#x27;); cambiar_(&#x27;Reglas&#x27;, x, d); return {}; }
+  d.orden = String(tabla_(&#x27;Reglas&#x27;).reduce(function (m, x) { return Math.max(m, Number(x.orden)); }, 0) + 1); agregar_(&#x27;Reglas&#x27;, d); return {};
+}
+function borrarRegla(p) { soyRef_(p, true); const x = uno_(&#x27;Reglas&#x27;, &#x27;id&#x27;, p.id); if (x) borrar_(&#x27;Reglas&#x27;, x); return {}; }
+function subirRegla(p) {
+  soyRef_(p, true); const l = tabla_(&#x27;Reglas&#x27;).sort(function (a, b) { return Number(a.orden) - Number(b.orden); }), i = l.findIndex(function (x) { return x.id === p.id; });
+  if (i &gt; 0) { const a = l[i].orden, b = l[i - 1].orden; cambiar_(&#x27;Reglas&#x27;, l[i], { orden: b }); cambiar_(&#x27;Reglas&#x27;, l[i - 1], { orden: a }); }
+  return {};
+}
+function proponerCambio(p) {
+  const y = soyRef_(p); freno_(&#x27;prop&#x27; + y.s.mail, 15, 86400);
+  const x = uno_(&#x27;Reglas&#x27;, &#x27;id&#x27;, p.reglaId), t = largo_(p.texto, 1500); if (!t) falla_(&#x27;Escribí qué cambiarías&#x27;);
+  agregar_(&#x27;Propuestas&#x27;, { personaId: y.id, regla: x ? x.titulo : &#x27;&#x27;, texto: t }); return {};
+}
+function listaPropuesta(p) { soyRef_(p, true); const x = uno_(&#x27;Propuestas&#x27;, &#x27;id&#x27;, p.id); if (x) borrar_(&#x27;Propuestas&#x27;, x); return {}; }
+function miFicha(p) {
+  const y = soyRef_(p), v = plantel_(ref_().id).find(function (x) { return x.personaId === y.id; }), f = fotoNueva_(p.avatar); if (!v) falla_(&#x27;Primero sumate con el link de Referato&#x27;);
+  if (p.lugar !== undefined) cambiar_(&#x27;Vinculos&#x27;, v, { lugar: pedir_(p.lugar, &#x27;de dónde sos&#x27;, 60) });
+  if (f) { cambiar_(&#x27;Personas&#x27;, y.s.per, { avatar: f }); MEM._fotos = null; }
+  return {};
+}
+// El arbitro avisa que no puede: sale del encuentro y se le avisa al que organiza
+function noDirijo(p) {
+  const y = soyRef_(p), en = uno_(&#x27;Encuentros&#x27;, &#x27;id&#x27;, p.id), l = en ? lista_(en.referis) : [];
+  if (!y.id || l.indexOf(y.id) &lt; 0) falla_(&#x27;Ya no figurás en ese encuentro&#x27;);
+  cambiar_(&#x27;Encuentros&#x27;, en, { referis: JSON.stringify(l.filter(function (x) { return x !== y.id; })) });
+  mailsDe_(en.equipoId).slice(0, 2).forEach(function (m) { if (MailApp.getRemainingDailyQuota() &gt; RESERVA) mandar_(m, y.s.per.nombre + &#x27; no puede dirigir &#x27; + en.nombre, &#x27;&lt;p&gt;Hola,&lt;/p&gt;&lt;p&gt;&lt;b&gt;&#x27; + esc_(y.s.per.nombre) + &#x27;&lt;/b&gt; avisó que no va a poder dirigir &lt;b&gt;&#x27; + esc_(en.nombre) + &#x27;&lt;/b&gt;. Podés elegir a otro árbitro desde el encuentro.&lt;/p&gt;&#x27;, &#x27;Ver el encuentro&#x27;, SITIO + &#x27;/panel.html&#x27;); });
+  return {};
+}
+
+/* ===================== ENTRADA ===================== */
+const LEER = { referato: referato, inicio: inicio, equipo: equipo, ficha: ficha, verPlantel: verPlantel, buscarPlantel: buscarPlantel, encuentro: encuentro, invitacion: invitacion, buscarMail: buscarMail, panel: panel, verComprobante: verComprobante, deslinde: deslinde, verFirma: verFirma, pedirCodigo: pedirCodigo, entrar: entrar };
+const ESCRIBIR = { guardarNovedad: guardarNovedad, borrarNovedad: borrarNovedad, guardarRegla: guardarRegla, borrarRegla: borrarRegla, subirRegla: subirRegla, proponerCambio: proponerCambio, listaPropuesta: listaPropuesta, miFicha: miFicha, noDirijo: noDirijo, guardarNacional: guardarNacional, sumarmePlantel: sumarmePlantel, aprobarPlantel: aprobarPlantel, editarJugador: editarJugador, invitarEquipos: invitarEquipos, responder: responder, anotarme: anotarme, pagoJugador: pagoJugador, miFoto: miFoto, firmarDeslinde: firmarDeslinde, subirFirma: subirFirma, pedirFirma: pedirFirma, quitarPlantel: quitarPlantel, fotoPlantel: fotoPlantel, meBajo: meBajo, pedirEquipo: pedirEquipo, resolverEquipo: resolverEquipo, guardarEncuentro: guardarEncuentro, cancelarEncuentro: cancelarEncuentro, confirmarJugador: confirmarJugador, quitarJugador: quitarJugador, anotarOtro: anotarOtro, ponerCobro: ponerCobro, pagarOrganizador: pagarOrganizador, confirmarEquipo: confirmarEquipo, guardarEquipo: guardarEquipo, ponerResponsable: ponerResponsable, quitarResponsable: quitarResponsable };
+const CON_CACHE = { referato: 60, verPlantel: 60, ficha: 60, inicio: 60, equipo: 60, encuentro: 15 };
+
+function atender_(p) {
+  const a = String(p.a || &#x27;&#x27;), escribe = Object.prototype.hasOwnProperty.call(ESCRIBIR, a), lee = Object.prototype.hasOwnProperty.call(LEER, a);
+  if (!escribe &amp;&amp; !lee) return { ok: false, error: &#x27;Acción no válida&#x27; };
+  const cache = CacheService.getScriptCache(), k = &#x27;v&#x27; + (cache.get(&#x27;version&#x27;) || &#x27;0&#x27;) + &#x27;_&#x27; + a + &#x27;_&#x27; + txt_(p.slug, 80);
+  if (CON_CACHE[a]) { const g = cache.get(k); if (g) return JSON.parse(g); }
+  const nueva = prop_(&#x27;VERSION&#x27;) !== VERSION, lock = escribe || nueva ? LockService.getScriptLock() : null;
+  try {
+    if (lock) lock.waitLock(20000); TRABA = lock;
+    MEM = {};
+    if (nueva) titulos_();
+    const r = Object.assign({ ok: true }, (escribe ? ESCRIBIR : LEER)[a](p));
+    if (escribe) { SpreadsheetApp.flush(); cache.put(&#x27;version&#x27;, clave_(), 21600); }
+    if (CON_CACHE[a]) { try { cache.put(k, JSON.stringify(r), CON_CACHE[a]); } catch (e) {} }
+    return r;
+  } catch (e) {
+    if (e.propio) return { ok: false, error: e.message, code: e.code };
+    console.error(a + &#x27;: &#x27; + (e.stack || e));
+    return { ok: false, error: &#x27;Algo falló. Probá de nuevo en un minuto.&#x27; };
+  } finally { if (lock) lock.releaseLock(); }
+}
+function doPost(e) {
+  let p = {};
+  try { p = JSON.parse(e.postData.contents) || {}; } catch (x) {}
+  return ContentService.createTextOutput(JSON.stringify(atender_(p))).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() { return ContentService.createTextOutput(&#x27;ARVET 2 funcionando&#x27;); }
+
+/* ===================== INSTALAR (una sola vez) =====================
+ Crea una planilla NUEVA y copia equipos, paises y jugadores.
+ La planilla vieja solo se lee: no se cambia nada. Las claves no se copian. */
+function instalar() {
+  if (prop_(&#x27;PLANILLA&#x27;)) { Logger.log(&#x27;Ya estaba instalado&#x27;); return; }
+  const v = SpreadsheetApp.openById(PLANILLA_VIEJA), nueva = SpreadsheetApp.create(&#x27;ARVET 2 - datos&#x27;), T = {};
+  Object.keys(HOJAS).forEach(function (n) { T[n] = []; });
+  const leer = function (n) { return v.getSheetByName(n).getDataRange().getValues().slice(1).filter(function (r) { return String(r[0]).trim(); }); };
+  const s = function (x) { return x &amp;&amp; typeof x.getTime === &#x27;function&#x27; ? Utilities.formatDate(x, &#x27;America/Argentina/Buenos_Aires&#x27;, &#x27;yyyy-MM-dd&#x27;) : String(x == null ? &#x27;&#x27; : x).trim(); };
+  leer(&#x27;Equipos&#x27;).forEach(function (r) {
+    T.Equipos.push({ id: s(r[0]), slug: s(r[1]), nombre: s(r[2]), pais: s(r[3]), provincia: s(r[4]), ciudad: s(r[5]), descripcion: s(r[6]), historia: s(r[7]), fundacion: s(r[8]), instagram: s(r[9]), logo: s(r[20]), fotos: s(r[21]) || &#x27;[]&#x27;, color: s(r[22]), lat: s(r[17]), lng: s(r[18]), direccion: s(r[12]), estado: &#x27;activo&#x27; });
+  });
+  const ids = {}, porMail = {}; let sinMail = 0, repetidos = 0;
+  T.Equipos.forEach(function (e) { ids[e.id] = 1; });
+  leer(&#x27;Jugadores&#x27;).forEach(function (r) {
+    if (s(r[10]) !== &#x27;Activo&#x27; || !ids[s(r[1])]) return;
+    let mail = s(r[4]).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { mail = &#x27;&#x27;; sinMail++; }
+    const dni = s(r[7]).replace(/[^0-9a-zA-Z]/g, &#x27;&#x27;);
+    let per = mail &amp;&amp; porMail[mail];
+    if (per &amp;&amp; per.dni !== dni) { per = null; mail = &#x27;&#x27;; repetidos++; }          // mismo mail, otra persona
+    if (!per) {
+      const nac = s(r[6]).slice(0, 10);
+      per = { id: s(r[0]), mail: mail, nombre: (s(r[2]) + &#x27; &#x27; + s(r[3])).trim(), nac: /^\d{4}-\d{2}-\d{2}$/.test(nac) ? nac : &#x27;&#x27;, dni: dni, cel: s(r[5]).replace(/[^\d+]/g, &#x27;&#x27;), avatar: s(r[13]) };
+      T.Personas.push(per); if (mail) porMail[mail] = per;
+    }
+    T.Vinculos.push({ id: Utilities.getUuid(), equipoId: s(r[1]), personaId: per.id, rol: s(r[12]) || &#x27;Jugador&#x27; });
+  });
+  Object.keys(HOJAS).forEach(function (n, i) {
+    const h = i ? nueva.insertSheet(n) : nueva.getSheets()[0].setName(n), filas = [HOJAS[n]].concat(T[n].map(function (o) { o.creado = o.creado || new Date().toISOString(); return HOJAS[n].map(function (c) { return celda_(o[c]); }); }));
+    h.getRange(1, 1, filas.length, HOJAS[n].length).setValues(filas); h.setFrozenRows(1);
+  });
+  prop_(&#x27;PLANILLA&#x27;, nueva.getId()); secreto_();
+  Logger.log(&#x27;Listo. Equipos: &#x27; + T.Equipos.length + &#x27;, personas: &#x27; + T.Personas.length + &#x27;, sin mail: &#x27; + sinMail + &#x27;, mail repetido con otra persona: &#x27; + repetidos);
+}
+function huella() { const g = globalThis, t = Object.keys(g).filter(function (k) { return typeof g[k] === &#x27;function&#x27; &amp;&amp; String(g[k]).indexOf(&#x27;function&#x27;) === 0 &amp;&amp; String(g[k]).indexOf(&#x27;[native&#x27;) &lt; 0; }).sort().map(function (k) { return String(g[k]).replace(/\s+/g, &#x27;&#x27;); }).join(&#x27;&#x27;) + JSON.stringify([ADMIN_MAILS, SITIO, ROLES, HOJAS, PAGO, VERSION, CON_CACHE, Object.keys(LEER), Object.keys(ESCRIBIR)]); Logger.log(t.length + &#x27; &#x27; + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, t, Utilities.Charset.UTF_8))); }
+</textarea><script>b.onclick=()=>{t.focus();t.select();b.textContent=document.execCommand("copy")?"Copiado "+t.value.length:"No"}</script>
