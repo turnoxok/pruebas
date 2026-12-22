@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset=utf-8><meta name=robots content=noindex><pre id=o style="font:20px monospace;white-space:pre-wrap"></pre><script>
+const L=[];for(const t of['webgl2','webgl'])try{const g=document.createElement('canvas').getContext(t),x=g&&g.getExtension('WEBGL_debug_renderer_info');L.push(t+': '+!!g+' '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):''))}catch(e){L.push(e.message)}
+L.push('menos movimiento: '+matchMedia('(prefers-reduced-motion:reduce)').matches,'ahorro: '+(navigator.connection&&navigator.connection.saveData),innerWidth+'x'+innerHeight+' x'+devicePixelRatio,navigator.userAgent);o.textContent=L.join('\n')</script>
