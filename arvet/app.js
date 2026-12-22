@@ -45,8 +45,40 @@ async function achicar(f) {
   if (f.type === 'application/pdf') { if (f.size > 4e6) throw new Error('El PDF es muy pesado. Mandá una captura.'); return leer(f); }
   return (await lienzo(f, 1400, true)).toDataURL('image/jpeg', .75);
 }
+/* ---------- fondo del escudo: si es liso, se saca solo ---------- */
+// Entra desde los bordes y borra lo que es del color del fondo. Lo de adentro del escudo no se toca
+function sinFondo(o) {
+  const W = o.width, H = o.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(o, 0, 0);
+  const im = x.getImageData(0, 0, W, H), p = im.data, N = W * H, borde = []; for (let i = 0; i < W; i++) borde.push(i, N - W + i); for (let j = 1; j < H - 1; j++) borde.push(j * W, j * W + W - 1);
+  const vec = i => { const u = i % W; return [u ? i - 1 : -1, u < W - 1 ? i + 1 : -1, i - W, i + W]; };
+  // puntitos sueltos afuera
+  const motas = () => { const v = new Uint8Array(N), q = new Int32Array(N); for (let i = 0; i < N; i++) { if (v[i] || p[i * 4 + 3] < 25) continue; let n = 0, k = 0; v[i] = 1; q[n++] = i; for (; k < n; k++) for (const j of vec(q[k])) if (j >= 0 && j < N && !v[j] && p[j * 4 + 3] > 24) { v[j] = 1; q[n++] = j; } if (n < N * .0006) for (k = 0; k < n; k++) p[q[k] * 4 + 3] = 0; } x.putImageData(im, 0, 0); };
+  const recorte = () => { motas(); let a = W, b = H, d = -1, e = -1; for (let i = 0; i < N; i++) if (p[i * 4 + 3] > 24) { const u = i % W, v = i / W | 0; if (u < a) a = u; if (u > d) d = u; if (v < b) b = v; if (v > e) e = v; } if (d < 0) return null; const m = Math.round(Math.max(W, H) * .012), k = document.createElement('canvas'); a = Math.max(0, a - m); b = Math.max(0, b - m); d = Math.min(W - 1, d + m); e = Math.min(H - 1, e + m); k.width = d - a + 1; k.height = e - b + 1; k.getContext('2d').drawImage(c, -a, -b); return k; };
+  if (borde.filter(i => p[i * 4 + 3] < 40).length > borde.length * .5) return { ya: true, c: recorte() };
+  // el color que más se repite en el borde
+  const cu = new Map(); for (const i of borde) { const k = (p[i * 4] >> 4) << 8 | (p[i * 4 + 1] >> 4) << 4 | p[i * 4 + 2] >> 4; cu.set(k, (cu.get(k) || 0) + 1); }
+  const top = [...cu].sort((a, b) => b[1] - a[1])[0][0], T = [top >> 8, top >> 4 & 15, top & 15].map(v => v * 16 + 8), cerca = borde.filter(i => Math.hypot(p[i * 4] - T[0], p[i * 4 + 1] - T[1], p[i * 4 + 2] - T[2]) < 34); if (!cerca.length) return null;
+  const F = [0, 1, 2].map(k => { const l = cerca.map(i => p[i * 4 + k]).sort((a, b) => a - b); return l[l.length >> 1]; }), dist = i => Math.hypot(p[i * 4] - F[0], p[i * 4 + 1] - F[1], p[i * 4 + 2] - F[2]);
+  if (borde.filter(i => dist(i) < 42).length < borde.length * .8) return null; // no es liso: una foto, una textura
+  const fuera = new Uint8Array(N), q = new Int32Array(N); let n = 0; for (const i of borde) if (!fuera[i] && dist(i) < 42) { fuera[i] = 1; q[n++] = i; }
+  for (let h = 0; h < n; h++) { const i = q[h], u = i % W; for (const j of [u ? i - 1 : -1, u < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !fuera[j] && dist(j) < 42) { fuera[j] = 1; q[n++] = j; } }
+  if (n < N * .03 || n > N * .985) return null;
+  // sobre fondo claro, la sombra del escudo pasa a ser una sombra de verdad: negro transparente
+  const nf = n, luz = i => (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3, L0 = (F[0] + F[1] + F[2]) / 3; if (L0 > 170) { const gris = i => { const k = luz(i) / L0; return k > .3 && k < 1.02 && Math.max(...[0, 1, 2].map(c => Math.abs(p[i * 4 + c] - F[c] * k))) < 11; }; for (let h = 0; h < n; h++) { const i = q[h]; for (const j of vec(i)) if (j >= 0 && j < N && !fuera[j] && gris(j) && Math.abs(luz(j) - luz(i)) < 11) { fuera[j] = 3; q[n++] = j; } } }
+  // el filo queda suave y sin el halo del color de fondo
+  let filo = q.slice(0, n); for (let v = 1; v <= 2; v++) { const s = []; for (const i of filo) { const u = i % W; for (const j of [u ? i - 1 : -1, u < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !fuera[j]) { fuera[j] = 2; s.push(j); } } for (const j of s) { const a = Math.min(1, dist(j) / (v === 1 ? 170 : 100)); if (a < 1) { for (let k = 0; k < 3; k++) p[j * 4 + k] = Math.max(0, Math.min(255, (p[j * 4 + k] - (1 - a) * F[k]) / Math.max(a, .2))); p[j * 4 + 3] = Math.round(a * 255); } } filo = s; }
+  for (let h = 0; h < n; h++) { const i = q[h], a = h < nf ? 0 : Math.max(0, 1 - luz(i) / L0 - .06); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 0; p[i * 4 + 3] = Math.round(a * 255); }
+  return { c: recorte() };
+}
+// Muestra las dos versiones sobre el color del equipo para elegir
+async function elegirEscudo(f, color) {
+  const o = await lienzo(f, 900), r = sinFondo(o);
+  if (!r || !r.c) { di('Ese fondo no es liso y no lo pudimos sacar. El escudo queda como está.'); return o; }
+  if (r.ya) return r.c;
+  return new Promise(ok => { const d = document.createElement('dialog'); let cual = null; d.className = 'escudos'; d.innerHTML = `<div><h2>Le sacamos el fondo</h2><p>Tocá el que quieras usar.</p><div class="dos"><button type="button"><i style="background:${h(color || '#0f2f63')}"><img alt="" src="${r.c.toDataURL()}"></i>Sin fondo</button><button type="button"><i style="background:${h(color || '#0f2f63')}"><img alt="" src="${o.toDataURL()}"></i>Como estaba</button></div><button type="button" class="b o">Cancelar</button></div>`; document.body.append(d); d.showModal(); const [a, b2, x] = d.querySelectorAll('button'); a.onclick = () => { cual = r.c; d.close(); }; b2.onclick = () => { cual = o; d.close(); }; x.onclick = () => d.close(); d.onclose = () => { d.remove(); ok(cual); }; });
+}
 async function subirFoto(f, escudo) {
-  const c = await lienzo(f, escudo ? 600 : 1600, !escudo), t = await new Promise(ok => c.toBlob(ok, escudo ? 'image/webp' : 'image/jpeg', escudo ? .9 : .78));
+  const c = f instanceof HTMLCanvasElement ? f : await lienzo(f, escudo ? 600 : 1600, !escudo), t = await new Promise(ok => c.toBlob(ok, escudo ? 'image/webp' : 'image/jpeg', escudo ? .9 : .78));
   const d = new FormData(); d.append('file', t, 'foto.' + t.type.split('/')[1]); d.append('upload_preset', PRESET);
   const r = await (await fetch(NUBE, { method: 'POST', body: d })).json(); if (!r.secure_url) throw new Error('No se pudo subir la foto'); return r.secure_url;
 }
@@ -223,8 +255,10 @@ async function pagInvitacion() {
 
 /* ===================== SUMAR EQUIPO ===================== */
 async function pagSumar() {
+  let escudoListo = null; const vista = document.createElement('div'); vista.className = 'escudos'; $('logo').closest('label').after(vista);
+  $('logo').onchange = x => con(null, async () => { const f = x.target.files[0]; escudoListo = null; vista.innerHTML = ''; if (!f) return; try { escudoListo = await elegirEscudo(f); } finally { if (!escudoListo) x.target.value = ''; } if (escudoListo) vista.innerHTML = `<i style="background:#0f2f63"><img alt="Tu escudo" src="${escudoListo.toDataURL()}"></i>`; });
   V.sumar = async f => {
-    const d = datos(f), l = $('logo').files[0]; if (l) d.logo = await subirFoto(l, true);
+    const d = datos(f); if (escudoListo) d.logo = await subirFoto(escudoListo, true);
     if (P.get('i')) d.invita = P.get('i');
     await api('pedirEquipo', d);
     app.innerHTML = `<div class="col"><h1>¡Gracias, ${h(d.tuNombre.split(' ')[0])}!</h1><div class="box"><p>Recibimos los datos de <b>${h(d.nombre)}</b>.</p><p><b>Nos vamos a poner en contacto con vos por WhatsApp</b> para confirmar que el equipo es tuyo. Es una charla corta: así cuidamos que en ARVET todos los equipos sean de verdad.</p></div><p>Te escribimos al <b>${h(d.cel)}</b>. Cuando esté verificado te avisamos por mail${d.invita ? ' y ahí mismo respondés la invitación' : ' y ya podés armar tu página y tus encuentros'}.</p><a class="b" href="index.html">Volver al inicio</a></div>`; scrollTo(0, 0);
@@ -330,7 +364,7 @@ async function pagPanel() {
     ver: (k, id) => con(V.btn, async () => mostrar(await api('verComprobante', { [k]: id, pase: pase() }))),
     pagar: async participaId => { const btn = V.btn, f = await elegir('image/*,application/pdf'); if (f) { V.btn = btn; await con(btn, async () => { await api('pagarOrganizador', { participaId, archivo: await achicar(f), pase: pase() }); await traer(); pintar(); di('Le llegó al organizador'); }); } },
     pdf: id => con(V.btn, () => pdf(eq().organiza.find(x => x.id === id))),
-    logo: async () => { const btn = V.btn, f = await elegir('image/*'); if (f) await con(btn, async () => { await api('guardarEquipo', { id: eq().id, logo: await subirFoto(f, true), pase: pase() }); await traer(); pintar(); }); },
+    logo: async () => { const btn = V.btn, f = await elegir('image/*'); if (f) await con(btn, async () => { const l = await elegirEscudo(f, eq().color); if (!l) return; await api('guardarEquipo', { id: eq().id, logo: await subirFoto(l, true), pase: pase() }); await traer(); pintar(); }); },
     foto: async () => { const btn = V.btn, f = await elegir('image/*'); if (f) await con(btn, async () => { await api('guardarEquipo', { id: eq().id, fotos: [...eq().fotos, await subirFoto(f)], pase: pase() }); await traer(); pintar(); }); }, sacafoto: i => preguntar('¿Sacás esta foto?', 'Sí, sacarla', () => hace('guardarEquipo', { id: eq().id, fotos: eq().fotos.filter((_, k) => k !== +i) }))
   });
   const manda = async (a, d, sig, t) => { const r = await api(a, { ...d, pase: pase() }); await traer(); if (sig) vista = typeof sig === 'function' ? sig(r) : sig; pintar(); scrollTo(0, 0); if (t) di(t); };
