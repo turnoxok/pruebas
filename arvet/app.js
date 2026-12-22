@@ -59,6 +59,16 @@ const pelota = `<g transform="rotate(-24 236 92)"><ellipse cx="236" cy="92" rx="
 const flyer = e => url(e.flyer) ? `<img class="fl" src="${mini(e.flyer, 1080)}" alt="Flyer de ${h(e.nombre)}">` : `<div class="box" style="background:var(--navy);color:#fff"><svg viewBox="150 30 172 124" width="150" aria-hidden="true">${pelota}</svg><h2>${h(e.nombre)}</h2></div>`;
 const escudo = e => `<a href="${h(linkEq(e.slug))}"><i style="color:${h(e.color)}"><svg aria-hidden="true"><use href="#camiseta"/></svg>${url(e.logo) ? `<img src="${mini(e.logo, 300)}" alt="" loading="lazy" decoding="async">` : ''}</i><b>${h(e.nombre)}</b><small>${h([e.ciudad, e.provincia].filter(Boolean).join(', '))}</small></a>`;
 
+// Lo que ve cualquiera de un encuentro: nunca jugadores, cuentas, contactos ni links
+const oblea = e => `<p><b>Oblea ${pesos(e.precio)}</b></p>${e.incluye.length ? `<div class="chips">${e.incluye.map(t => `<span>${h(t)}</span>`).join('')}</div>` : ''}`;
+const tarjeta = e => `<a href="ficha.html?e=${h(encodeURIComponent(e.slug))}">${url(e.flyer) ? `<img src="${mini(e.flyer, 720)}" alt="" loading="lazy" decoding="async">` : ''}<span><b>${h(e.nombre)}</b>${h(cuando(e))}<br>${h(e.lugar)}<small class="nota">Organiza ${h(e.organiza)}</small><i class="ob">Oblea ${pesos(e.precio)}</i>${e.incluye.length ? `<small>Incluye ${h(e.incluye.join(', ').toLowerCase())}</small>` : ''}</span></a>`;
+async function pagFicha() {
+  const e = await api('ficha', { slug: P.get('e') || '' }); document.title = e.nombre + ' en ARVET';
+  app.innerHTML = `<div class="col">${flyer(e)}<div><h1>${h(e.nombre)}</h1><p>${h(cuando(e))}<br>${h(e.lugar)}<br>Organiza ${h(e.organiza)}</p></div>
+  ${e.paso ? '<p><b>Este encuentro ya se jugó.</b></p>' : `<a class="b o s" target="_blank" rel="noopener" href="${h(mapaDe(e))}">Cómo llegar</a>`}
+  <div class="box">${oblea(e)}${e.deslinde ? '<p>Cada jugador firma un deslinde.</p>' : ''}</div>${verInfo(e.info)}
+  ${e.paso ? '' : `<a class="b si" href="panel.html">Quiero participar con mi equipo</a><p class="nota">Entra el responsable del equipo y habla con el que organiza. Si sos jugador, pedile el link al encargado del tuyo.</p>`}</div>`;
+}
 
 /* ===================== PORTADA ===================== */
 let D = null, pais = '', V = {}, F = {};
@@ -74,6 +84,7 @@ function verPortada(r) {
   D = r;
   const paises = [...new Set(D.equipos.map(e => e.pais).filter(Boolean))];
   $('nums').innerHTML = `<div><b>${D.equipos.length}</b>equipos</div><div><b>${D.equipos.reduce((s, e) => s + e.jugadores, 0)}</b>jugadores</div><div><b>${paises.length}</b>${paises.length === 1 ? 'país' : 'países'}</div>`;
+  const L = D.encuentros || []; $('encs').innerHTML = L.map(tarjeta).join(''); $('prox').querySelector('h2').textContent = L.length ? 'Próximos encuentros' : '¿Buscás un encuentro?';
   const pinta = () => {
     const q = $('q').value.trim().toLowerCase(), l = D.equipos.filter(e => (!pais || e.pais === pais) && (e.nombre + ' ' + e.ciudad + ' ' + e.provincia).toLowerCase().includes(q));
     $('paises').innerHTML = ['', ...paises].map(p => `<button type="button" data-a="pais:${h(p)}" aria-pressed="${p === pais}">${h(p || 'Todos')}</button>`).join('');
@@ -337,6 +348,6 @@ async function pagPanel() {
 /* ===================== ARRANQUE ===================== */
 addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (!t) return; const [f, ...a] = t.dataset.a.split(':'); V.btn = t; if (F[f]) F[f](...a); });
 addEventListener('submit', e => { const f = e.target, k = f.dataset.f; if (!k) return; e.preventDefault(); con(f.querySelector('button:not([type=button])'), () => V[k](f)); });
-({ portada, equipo: pagEquipo, encuentro: pagEncuentro, invitacion: pagInvitacion, sumar: pagSumar, panel: pagPanel })[document.body.dataset.p]().catch(e => { (app || $('eqs')).innerHTML = `<div class="col"><h2>${h(e.message)}</h2><a class="b" href="index.html">Ir al inicio</a></div>`; });
+({ portada, equipo: pagEquipo, encuentro: pagEncuentro, invitacion: pagInvitacion, ficha: pagFicha, sumar: pagSumar, panel: pagPanel })[document.body.dataset.p]().catch(e => { (app || $('eqs')).innerHTML = `<div class="col"><h2>${h(e.message)}</h2><a class="b" href="index.html">Ir al inicio</a></div>`; });
 // Saca la app vieja guardada en los telefonos
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(l => l.forEach(r => r.unregister())).catch(() => {});
