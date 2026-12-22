@@ -75,7 +75,7 @@ let D = null, pais = '', V = {}, F = {};
 // Muestra al instante lo último que se vio y lo actualiza apenas contesta el servidor
 async function conMemoria(a, datos, pinta) {
   const k = 'arvet_v_' + a + '_' + (datos.slug || ''), v = guarda(k); let ya = false;
-  if (v) try { pinta(JSON.parse(v)); ya = true; } catch { }
+  if (v) try { pinta(JSON.parse(v)); ya = true; abrir(); } catch { }
   try { const r = await api(a, datos), t = JSON.stringify(r); if (!ya || t !== v) pinta(r); guarda(k, t); }
   catch (e) { if (!/conexión/.test(e.message)) guarda(k, null); if (!ya || !/conexión/.test(e.message)) throw e; }
 }
@@ -346,8 +346,18 @@ async function pagPanel() {
 }
 
 /* ===================== ARRANQUE ===================== */
+// Pantalla de carga: se va cuando hay algo para ver. En la portada espera también a la animación
+const desde = performance.now(), avance = v => { const c = $('carga'); if (c) c.style.setProperty('--carga', v); };
+let puerta = null; function abrir() { puerta = puerta || (async () => {
+  const c = $('carga'); if (!c) return; const R = document.documentElement;
+  if (document.body.dataset.p === 'portada') { avance(.3); await new Promise(ok => { const m = () => { avance(Math.max(.3, +R.dataset.carga || 0)); if (R.classList.contains('cargada')) ok(); }; new MutationObserver(m).observe(R, { attributes: true }); m(); setTimeout(ok, 7000); }); }
+  avance(1); await new Promise(ok => setTimeout(ok, Math.max(120, 500 - (performance.now() - desde)))); c.classList.add('fuera'); setTimeout(() => c.remove(), 600);
+  if (location.hash === '#equipos' && $('equipos')) { const ir = () => $('equipos').scrollIntoView({ behavior: 'instant' }); ir(); requestAnimationFrame(ir); setTimeout(ir, 350); }
+})(); return puerta; }
+{ const br = document.querySelector('.barra'), m = () => br.classList.toggle('baja', scrollY > 30); addEventListener('scroll', m, { passive: true }); m(); }
+avance(.15);
 addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (!t) return; const [f, ...a] = t.dataset.a.split(':'); V.btn = t; if (F[f]) F[f](...a); });
 addEventListener('submit', e => { const f = e.target, k = f.dataset.f; if (!k) return; e.preventDefault(); con(f.querySelector('button:not([type=button])'), () => V[k](f)); });
-({ portada, equipo: pagEquipo, encuentro: pagEncuentro, invitacion: pagInvitacion, ficha: pagFicha, sumar: pagSumar, panel: pagPanel })[document.body.dataset.p]().catch(e => { (app || $('eqs')).innerHTML = `<div class="col"><h2>${h(e.message)}</h2><a class="b" href="index.html">Ir al inicio</a></div>`; });
+({ portada, equipo: pagEquipo, encuentro: pagEncuentro, invitacion: pagInvitacion, ficha: pagFicha, sumar: pagSumar, panel: pagPanel })[document.body.dataset.p]().then(abrir, e => { abrir(); (app || $('eqs')).innerHTML = `<div class="col"><h2>${h(e.message)}</h2><a class="b" href="index.html">Ir al inicio</a></div>`; });
 // Saca la app vieja guardada en los telefonos
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(l => l.forEach(r => r.unregister())).catch(() => {});

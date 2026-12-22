@@ -1,6 +1,6 @@
 /* Portada: la escena queda fija atrás y la página corre por encima */
 body[data-p=portada]{background:#0b2553}
-body[data-p=portada] .barra{position:absolute;left:0;right:0;top:0;z-index:5;background:linear-gradient(#0a2350cc,#0a235000)}
+body[data-p=portada] .barra{position:fixed;left:0;right:0;background:linear-gradient(#0a2350cc,#0a235000);transition:background-color .25s}body[data-p=portada] .barra.baja{background:#0a2350}
 body[data-p=portada] main{position:relative;z-index:1}
 .escena{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;background:#174f9a;overflow:hidden;pointer-events:none}
 .escena img,.escena canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -35,7 +35,7 @@ html:not(.viva) .cuenta{display:none}html:not(.viva) .paso:not(.uno):not(#tercer
 .paso>div::before{background:linear-gradient(#0a2350e6,#0a2350b8 30%,#0a235000 54%)}.paso.uno>div::before{background:linear-gradient(#0a2350d9,#0a235099 45%,#0a235000 66%)}#tercer>div::before{background:linear-gradient(#050e24e6,#050e24a6 34%,#050e2400 56%)}
 .paso .bs{gap:10px;max-width:none}.paso .b{min-height:54px;font-size:18px;padding:10px 14px}
 }
-@media(max-width:820px){body[data-p=portada] .barra .su{display:none}#tapa .eqs{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:820px){#tapa .eqs{grid-template-columns:repeat(2,1fr)}}
 @media(min-aspect-ratio:17/20) and (max-height:560px){.paso h1{font-size:30px}.paso p{font-size:16px}.paso .t{gap:9px}.paso .b{min-height:46px;font-size:16px;padding:6px 12px}.paso>div{padding-top:66px;padding-bottom:12px}}
 @media(min-width:560px) and (max-width:820px){#tapa .eqs{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:820px) and (max-height:700px){.paso h1{font-size:31px}.paso .t{gap:10px}.paso .uno p{font-size:17px}}
