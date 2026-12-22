@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sumar mi equipo a ARVET</title>
+<meta name="description" content="Sumá tu equipo de veteranos a la comunidad.">
+<meta property="og:title" content="Sumar mi equipo a ARVET"><meta property="og:description" content="Sumá tu equipo de veteranos a la comunidad."><meta property="og:image" content="https://arvetrugby.com/images/icon-512.png.png"><meta property="og:site_name" content="ARVET">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0f2f63"><link rel="icon" href="images/icon-192.png.png"><link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://script.google.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=1">
+<script src="muestra.js?v=1"></script>
+</head>
+<body data-p="sumar">
+<header class="barra"><div><a href="index.html"><img src="images/ARVET.webp" width="52" height="52" alt="ARVET, inicio"></a><nav><a href="index.html">Inicio</a><a href="index.html#equipos">Equipos</a><a class="su" href="referato.html">Referato</a><a class="su" href="sumar.html">Sumar equipo</a><a class="x" href="panel.html">Entrar</a></nav></div></header>
+<main id="app"><div class="col"><div><h1>Sumá tu equipo</h1><p>Es gratis. Verificamos cada equipo antes de activarlo: te escribimos por WhatsApp para confirmar que es tuyo.</p></div>
+<form data-f="sumar"><label for="nombre">Nombre del equipo<input id="nombre" name="nombre" required maxlength="60"></label><label for="pais">País<select id="pais" name="pais" required><option>Argentina</option><option>Uruguay</option><option>Chile</option><option>Paraguay</option><option>Brasil</option><option>Bolivia</option><option>Perú</option><option>Colombia</option><option>Ecuador</option><option>Venezuela</option><option>México</option><option>Costa Rica</option><option>Panamá</option><option>España</option><option>Estados Unidos</option><option>Otro</option></select></label><div id="otropais" hidden><label for="paisnuevo">¿Qué país?<input id="paisnuevo" maxlength="40"></label></div><label for="provincia">Provincia o estado<input id="provincia" name="provincia" required maxlength="60"></label><label for="ciudad">Ciudad<input id="ciudad" name="ciudad" required maxlength="60"></label><label for="logo">Escudo, si lo tenés a mano<input id="logo" type="file" accept="image/*"></label>
+<h2>Tus datos</h2><label for="tuNombre">Nombre completo<input id="tuNombre" name="tuNombre" required maxlength="80" autocomplete="name"></label><label for="mail">Mail<input id="mail" name="mail" type="email" required autocomplete="email"></label><label for="cel">WhatsApp, con código de país si no es Argentina<input id="cel" name="cel" type="tel" required minlength="8" autocomplete="tel"></label><button class="b si">Mandar para verificar</button></form></div></main>
+<script>{const p=document.getElementById('pais'),n=document.getElementById('paisnuevo');p.onchange=()=>{const o=p.value==='Otro';document.getElementById('otropais').hidden=!o;n.required=o;p.name=o?'':'pais';n.name=o?'pais':''}}</script>
+<footer><div><a href="index.html"><img src="images/ARVET.webp" width="84" height="84" alt="ARVET, inicio" loading="lazy"></a><p class="le">Hecho por rugbiers para rugbiers</p>
+<nav aria-label="Pie de página"><a href="index.html">Inicio</a><a href="index.html#equipos">Equipos</a><a href="referato.html">Referato</a><a href="sumar.html">Sumar mi equipo</a><a href="panel.html">Entrar</a></nav>
+<p class="mas"><a href="https://instagram.com/arvet_argentina" target="_blank" rel="noopener">Instagram</a><a href="mailto:contacto@arvetrugby.com">contacto@arvetrugby.com</a><a href="privacidad.html">Privacidad</a></p><p class="tu"><a href="https://www.tuweeb.com" target="_blank" rel="noopener">Web hecha por tuweeb</a></p></div></footer>
+<div id="msg" role="status"></div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
