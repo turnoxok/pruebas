@@ -30,16 +30,17 @@ html:not(.viva) .cuenta{display:none}html:not(.viva) .paso:not(.uno):not(#tercer
 #tapa .eqs img{position:absolute;left:29%;top:39%;width:42%;height:42%;object-fit:contain}
 #tapa .eqs b{margin-top:4px}@media(hover:hover){#tapa .eqs a:hover b{text-decoration:underline}}
 #tapa .pais{background:var(--tint)}
-@media(max-width:820px),(max-aspect-ratio:17/20){
+@media(max-aspect-ratio:17/20){
 .paso>div{align-items:flex-start;padding:84px 20px 24px}.paso .t{width:100%;max-width:520px;gap:14px}.paso p{max-width:38ch}
 .paso>div::before{background:linear-gradient(#0a2350e6,#0a2350b8 30%,#0a235000 54%)}.paso.uno>div::before{background:linear-gradient(#0a2350d9,#0a235099 45%,#0a235000 66%)}#tercer>div::before{background:linear-gradient(#050e24e6,#050e24a6 34%,#050e2400 56%)}
 .paso .bs{gap:10px;max-width:none}.paso .b{min-height:54px;font-size:18px;padding:10px 14px}
-body[data-p=portada] .barra .su{display:none}
-#tapa .eqs{grid-template-columns:repeat(2,1fr)}}
+}
+@media(max-width:820px){body[data-p=portada] .barra .su{display:none}#tapa .eqs{grid-template-columns:repeat(2,1fr)}}
+@media(min-aspect-ratio:17/20) and (max-height:560px){.paso h1{font-size:30px}.paso p{font-size:16px}.paso .t{gap:9px}.paso .b{min-height:46px;font-size:16px;padding:6px 12px}.paso>div{padding-top:66px;padding-bottom:12px}}
 @media(min-width:560px) and (max-width:820px){#tapa .eqs{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:820px) and (max-height:700px){.paso h1{font-size:31px}.paso .t{gap:10px}.paso .uno p{font-size:17px}}
 /* la sombra del texto entra y sale suave */
 .paso>div::before{top:-32vh;-webkit-mask-image:linear-gradient(#0000,#000 32vh,#000 82%,#0000);mask-image:linear-gradient(#0000,#000 32vh,#000 82%,#0000)}
 .paso.uno>div::before,#tercer>div::before{top:0;-webkit-mask-image:linear-gradient(#000 82%,#0000);mask-image:linear-gradient(#000 82%,#0000)}
-@media(max-width:820px),(max-aspect-ratio:17/20){.paso:not(.uno):not(#tercer)>div::before{background:linear-gradient(#0a2350e6,#0a2350e6 32vh,#0a2350b8 calc(32vh + 24%),#0a235000 66%)}}
+@media(max-aspect-ratio:17/20){.paso:not(.uno):not(#tercer)>div::before{background:linear-gradient(#0a2350e6,#0a2350e6 32vh,#0a2350b8 calc(32vh + 24%),#0a235000 66%)}}
 .paso{z-index:1}.paso.uno{z-index:5}.paso:nth-of-type(2){z-index:4}.paso:nth-of-type(3){z-index:3}.paso:nth-of-type(4){z-index:2}#tapa{z-index:6}
