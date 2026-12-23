@@ -2,7 +2,7 @@
 body[data-p=portada]{background:#0b2553}
 body[data-p=portada] .barra{position:fixed;left:0;right:0;background:linear-gradient(#0a2350cc,#0a235000);transition:background-color .25s}body[data-p=portada] .barra.baja{background:#0a2350}
 body[data-p=portada] main{position:relative;z-index:1}
-.escena{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;background:#174f9a;overflow:hidden;pointer-events:none}
+.escena{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;background:#12368f;overflow:hidden;pointer-events:none}
 .escena img,.escena canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .escena canvas{opacity:0;transition:opacity .5s}.lista .escena canvas{opacity:1}
 .paso{color:#fff;position:relative;display:block;padding:0}
@@ -13,7 +13,7 @@ body[data-p=portada] main{position:relative;z-index:1}
 .paso p{font-size:clamp(18px,1.5vw,21px);line-height:1.45;color:#eef6ff;max-width:34ch}
 .paso .bs{display:grid;gap:12px;margin-top:4px;max-width:360px}
 .paso .b{display:grid;place-items:center;border:0;background:#fff;color:var(--navy);transition:transform .2s}.paso .b.o{background:#0a235073;box-shadow:inset 0 0 0 2px #ffffffb0;color:#fff}.paso .b:active{transform:scale(.98)}
-.paso>div::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;margin-left:-50vw;background:linear-gradient(90deg,#0a2350cc,#0a235080 32%,#0a235000 56%);pointer-events:none}
+.paso>div::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;margin-left:-50vw;background:linear-gradient(90deg,#071b45e6,#071b45b3 32%,#071b4500 62%);pointer-events:none}
 .cuenta{display:flex;align-items:baseline;gap:10px;font-weight:700;font-size:20px;color:#fff}.cuenta b{font-size:64px;line-height:1;font-weight:800;min-width:1.25em;color:#7fd6ff}
 .viva .paso{height:200vh;height:200lvh}.viva .paso.uno{height:165vh;height:165lvh}.viva .paso.cuatro{height:260vh;height:260lvh}.viva #tercer{height:250vh;height:250lvh}
 .viva .paso>div{position:sticky;top:0}
