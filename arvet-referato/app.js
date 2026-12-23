@@ -501,11 +501,13 @@ async function pagPanel() {
 
 /* ===================== ARRANQUE ===================== */
 // Pantalla de carga: se va cuando hay algo para ver. En la portada espera también a la animación
-const desde = performance.now(), avance = v => { const c = $('carga'); if (c) c.style.setProperty('--carga', v); };
+const desde = performance.now(); let luz = 0; const avance = v => { const c = $('carga'); luz = Math.max(luz, v); if (c) c.style.setProperty('--carga', luz.toFixed(3)); };
+// las luces se van prendiendo de a poco mientras llega todo
+const goteo = setInterval(() => $('carga') ? avance(luz + (.86 - luz) * .1) : clearInterval(goteo), 200);
 let puerta = null; function abrir() { puerta = puerta || (async () => {
   const c = $('carga'); if (!c) return; const R = document.documentElement;
   if (document.body.dataset.p === 'portada') { avance(.3); await new Promise(ok => { const m = () => { avance(Math.max(.3, +R.dataset.carga || 0)); if (R.classList.contains('cargada')) ok(); }; new MutationObserver(m).observe(R, { attributes: true }); m(); setTimeout(ok, 7000); }); }
-  avance(1); await new Promise(ok => setTimeout(ok, Math.max(120, 500 - (performance.now() - desde)))); c.classList.add('fuera'); setTimeout(() => c.remove(), 600);
+  clearInterval(goteo); avance(1); await new Promise(ok => setTimeout(ok, Math.max(document.body.dataset.p === 'portada' ? 520 : 280, 600 - (performance.now() - desde)))); c.classList.add('fuera'); setTimeout(() => c.remove(), 750);
   if (location.hash === '#equipos' && $('equipos')) { const ir = () => $('equipos').scrollIntoView({ behavior: 'instant' }); ir(); requestAnimationFrame(ir); setTimeout(ir, 350); }
 })(); return puerta; }
 { const br = document.querySelector('.barra'), m = () => br.classList.toggle('baja', scrollY > 30); addEventListener('scroll', m, { passive: true }); m(); }
