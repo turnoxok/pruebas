@@ -80,10 +80,63 @@ async function elegirEscudo(f, color) {
   if (r.ya) return r.c;
   return new Promise(ok => { const d = document.createElement('dialog'); let cual = null; d.className = 'escudos'; d.innerHTML = `<div><h2>Le sacamos el fondo</h2><p>Tocá el que quieras usar.</p><div class="dos"><button type="button"><i style="background:${h(color || '#0f2f63')}"><img alt="" src="${r.c.toDataURL()}"></i>Sin fondo</button><button type="button"><i style="background:${h(color || '#0f2f63')}"><img alt="" src="${o.toDataURL()}"></i>Como estaba</button></div><button type="button" class="b o">Cancelar</button></div>`; document.body.append(d); d.showModal(); const [a, b2, x] = d.querySelectorAll('button'); a.onclick = () => { cual = r.c; d.close(); }; b2.onclick = () => { cual = o; d.close(); }; x.onclick = () => d.close(); d.onclose = () => { d.remove(); ok(cual); }; });
 }
-async function subirFoto(f, escudo) {
-  const c = f instanceof HTMLCanvasElement ? f : await lienzo(f, escudo ? 600 : 1600, !escudo), t = await new Promise(ok => c.toBlob(ok, escudo ? 'image/webp' : 'image/jpeg', escudo ? .9 : .78));
+async function subirFoto(f, escudo, lista) {
+  const c = lista ? null : f instanceof HTMLCanvasElement ? f : await lienzo(f, escudo ? 600 : 1600, !escudo), t = lista ? f : await new Promise(ok => c.toBlob(ok, escudo ? 'image/webp' : 'image/jpeg', escudo ? .9 : .78));
   const d = new FormData(); d.append('file', t, 'foto.' + t.type.split('/')[1]); d.append('upload_preset', PRESET);
   const r = await (await fetch(NUBE, { method: 'POST', body: d })).json(); if (!r.secure_url) throw new Error('No se pudo subir la foto'); return r.secure_url;
+}
+// ---------- editor de fotos: recortar y poner el escudo de ARVET en una esquina ----------
+const ESQ = ['id', 'ii', 'si', 'sd']; // abajo o arriba (i, s), izquierda o derecha (i, d)
+const medidaLogo = (w, h) => { const k = Math.min(w, h); return { w: k * .2, h: k * .2 * 401 / 435, m: k * .035 }; };
+const aBlob = c => new Promise((ok, no) => c.toBlob(t => t ? ok(t) : no(new Error('No se pudo preparar la foto')), 'image/jpeg', .84));
+async function recortada(o, r, esq) { // la foto final, lista para subir
+  const k = Math.min(1, 1600 / Math.max(r.w, r.h)), c = document.createElement('canvas'); c.width = Math.round(r.w * k); c.height = Math.round(r.h * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(o, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+  if (esq) { const i = new Image(); i.src = 'images/logo.webp'; await i.decode(); const l = medidaLogo(c.width, c.height); x.shadowColor = '#0008'; x.shadowBlur = l.w * .06; x.shadowOffsetY = l.w * .02; x.drawImage(i, esq[1] === 'i' ? l.m : c.width - l.w - l.m, esq[0] === 's' ? l.m : c.height - l.h - l.m, l.w, l.h); }
+  return aBlob(c);
+}
+function editarFoto(o, { titulo, esq, r, quedan }) {
+  return new Promise(ok => {
+    const W = o.width, H = o.height, min = Math.min(W, H) * .15, d = document.createElement('dialog'); let R = r || { x: 0, y: 0, w: W, h: H }, forma = 0, sale = null, lugar = esq || 'id', conLogo = !!esq;
+    d.className = 'editor'; d.innerHTML = `<div><h2>${h(titulo)}</h2><div class="mesa"><div class="hoja"><b class="tapa"><i></i></b><div class="marco" tabindex="0" role="group" aria-label="Recorte. Se mueve con las flechas"><img src="images/logo.webp" alt=""><u class="si"></u><u class="sd"></u><u class="ii"></u><u class="id"></u></div></div></div><p class="nota">Arrastrá los puntos para recortar y el centro para mover.</p><div class="modos">${[['Libre', 0], ['Cuadrada', 1], ['Apaisada', 4 / 3], ['Vertical', 3 / 4]].map(([t, k]) => `<button type="button" data-k="${k}" aria-pressed="${!k}">${t}</button>`).join('')}</div><div class="conlogo"><label><input type="checkbox"${conLogo ? ' checked' : ''}><span>Logo de ARVET</span></label><button type="button" class="lk esq">Cambiar de esquina</button></div><button type="button" class="b si listo">Listo</button>${quedan ? `<button type="button" class="b o todas">Usar las ${quedan + 1} que faltan sin recortar</button>` : ''}<button type="button" class="b o no">${quedan ? 'Saltear esta' : 'Cancelar'}</button></div>`;
+    const q = s => d.querySelector(s), M = q('.marco'), L = q('.marco img'), F2 = [...d.querySelectorAll('[data-k]')]; q('.hoja').prepend(o); document.body.append(d);
+    const ver = () => { const p = (v, t) => v / t * 100 + '%', l = medidaLogo(R.w, R.h), iz = lugar[1] === 'i', ar = lugar[0] === 's'; for (const z of [M, q('.tapa i')]) Object.assign(z.style, { left: p(R.x, W), top: p(R.y, H), width: p(R.w, W), height: p(R.h, H) }); L.hidden = q('.esq').hidden = !conLogo; Object.assign(L.style, { width: p(l.w, R.w), height: p(l.h, R.h), left: iz ? p(l.m, R.w) : 'auto', right: iz ? 'auto' : p(l.m, R.w), top: ar ? p(l.m, R.h) : 'auto', bottom: ar ? 'auto' : p(l.m, R.h) }); };
+    const mover = (x, y) => { R = { ...R, x: Math.max(0, Math.min(W - R.w, x)), y: Math.max(0, Math.min(H - R.h, y)) }; ver(); };
+    F2.forEach(z => z.onclick = () => { forma = +z.dataset.k; F2.forEach(y => y.setAttribute('aria-pressed', y === z)); if (!forma) { R = { x: 0, y: 0, w: W, h: H }; return ver(); } const w = Math.min(W, H * forma), g = w / forma, cx = R.x + R.w / 2, cy = R.y + R.h / 2; R = { x: 0, y: 0, w, h: g }; mover(cx - w / 2, cy - g / 2); });
+    M.onpointerdown = e => {
+      e.preventDefault(); M.focus({ preventScroll: true }); const k = W / o.getBoundingClientRect().width, S0 = { ...R }, x0 = e.clientX, y0 = e.clientY, u = e.target.tagName === 'U' ? e.target.className : ''; M.setPointerCapture(e.pointerId);
+      M.onpointermove = v => {
+        const dx = (v.clientX - x0) * k, dy = (v.clientY - y0) * k; if (!u) return mover(S0.x + dx, S0.y + dy);
+        const iz = u[1] === 'i', ar = u[0] === 's', ax = iz ? S0.x + S0.w : S0.x, ay = ar ? S0.y + S0.h : S0.y, mw = iz ? ax : W - ax, mh = ar ? ay : H - ay; let w = S0.w + (iz ? -dx : dx), g = S0.h + (ar ? -dy : dy);
+        if (forma) { w = Math.min(Math.max(min, min * forma, w, g * forma), mw, mh * forma); g = w / forma; } else { w = Math.min(mw, Math.max(min, w)); g = Math.min(mh, Math.max(min, g)); }
+        R = { x: iz ? ax - w : ax, y: ar ? ay - g : ay, w, h: g }; ver();
+      };
+      M.onpointerup = M.onpointercancel = () => M.onpointermove = null;
+    };
+    M.onkeydown = e => { const t = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (t) { e.preventDefault(); mover(R.x + t[0] * W * .02, R.y + t[1] * H * .02); } };
+    q('.conlogo input').onchange = e => { conLogo = e.target.checked; ver(); }; q('.esq').onclick = () => { lugar = ESQ[(ESQ.indexOf(lugar) + 1) % 4]; ver(); };
+    const fin = todas => { sale = { r: todas ? { x: 0, y: 0, w: W, h: H } : R, esq: conLogo ? lugar : '', todas }; d.close(); };
+    q('.listo').onclick = () => fin(false); if (quedan) q('.todas').onclick = () => fin(true); q('.no').onclick = () => d.close(); d.onclose = () => { d.remove(); ok(sale); };
+    d.showModal(); ver(); q('.listo').focus({ preventScroll: true }); d.scrollTop = 0;
+  });
+}
+// La dirección guarda de qué original salió y cómo se recortó: se puede volver a editar sin perder nada
+const SUBE = '/image/upload/', armada = (u, orig, o, s) => u + '#' + [orig.split(SUBE)[1], ...[s.r.x / o.width, s.r.y / o.height, s.r.w / o.width, s.r.h / o.height].map(v => Math.round(v * 1e4)), s.esq].join('~');
+const deDonde = u => { const [f, m] = u.split('#'), t = (m || '').split('~'); return t.length === 6 && /^v\d+\/[\w./-]+$/.test(t[0]) && f.includes(SUBE) ? { orig: f.split(SUBE)[0] + SUBE + t[0], r: t.slice(1, 5).map(v => v / 1e4), esq: t[5] } : { orig: f, r: [0, 0, 1, 1], esq: '' }; };
+const entera = (o, s) => s.r.w > o.width - 2 && s.r.h > o.height - 2 && !s.esq;
+async function editarSubida(u, titulo, conLogo) {
+  const a = deDonde(u); let o; try { const r = await fetch(a.orig); if (!r.ok) throw 0; o = await lienzo(await r.blob(), 2000, true); } catch { throw new Error('No pudimos abrir la foto. Probá de nuevo.'); }
+  const s = await editarFoto(o, { titulo, esq: a.esq || (conLogo && a.orig === u ? 'id' : ''), r: { x: a.r[0] * o.width, y: a.r[1] * o.height, w: a.r[2] * o.width, h: a.r[3] * o.height } }); if (!s) return null; if (entera(o, s)) return a.orig;
+  return armada(await subirFoto(await recortada(o, s.r, s.esq), false, true), a.orig, o, s);
+}
+async function editarNuevas(l, primeraEsFlyer) { // primero se editan todas, después se suben
+  const hechas = [], sale = []; let resto = null, esq = 'id';
+  for (let i = 0; i < l.length; i++) {
+    const o = await lienzo(l[i], 2000, true), W = o.width, H = o.height, fly = primeraEsFlyer && !i;
+    const s = resto !== null ? { r: { x: 0, y: 0, w: W, h: H }, esq: resto } : await editarFoto(o, { titulo: fly ? 'El flyer' : l.length > 1 ? `Foto ${i + 1} de ${l.length}` : 'Recortar la foto', esq: fly ? '' : esq, quedan: l.length - 1 - i });
+    if (!s) continue; if (!fly) esq = s.esq; if (s.todas) resto = fly ? 'id' : s.esq;
+    hechas.push({ o: { width: W, height: H }, s, b: await aBlob(o), f: entera(o, s) ? null : await recortada(o, s.r, s.esq) });
+  }
+  for (const x of hechas) { const orig = await subirFoto(x.b, false, true); sale.push(x.f ? armada(await subirFoto(x.f, false, true), orig, x.o, x.s) : orig); } return sale;
 }
 const elegir = (acepta, varias) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = acepta; i.multiple = !!varias; i.onchange = () => ok(varias ? i.files : i.files[0]); i.click(); });
 const datos = f => Object.fromEntries([...new FormData(f)].filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.trim()]));
@@ -392,8 +445,8 @@ function pintar() {
   if (v === 'nacionales' && E.arvet) { app.innerHTML = `<div class="col">${volver('Argentinos de Veteranos')}<p>Cada equipo que tildes recibe una estrella en su camiseta, y cada árbitro, una en Referato. El próximo Argentino se arma con "Organizar un encuentro" y, cuando se juega, aparece acá solo con los equipos que aceptaron.</p>${E.nacionales.map(x => `<div class="box"><h3>${h(x.nombre)}</h3><p>${h(dia(x.fecha))}, ${h(x.lugar)}<br><b>${x.equipos.length + x.otros.length} equipos, ${x.fotos.length} fotos</b></p>${b('Editar', 'ir:nacional:' + x.id)}</div>`).join('')}</div>`; return; }
   const na = v === 'nacional' && E.arvet && E.nacionales.find(x => x.id === id);
   if (na) { let fotos = [...na.fotos]; app.innerHTML = `<div class="col">${volver('Editar', 'ir:nacionales')}<form data-f="nacional">${campo('nombre', 'Nombre', 'required maxlength="80"', na.nombre)}${campo('fecha', 'Fecha', 'type="date" required', na.fecha)}${campo('lugar', 'Lugar', 'required maxlength="120"', na.lugar)}<div class="grupo"><p style="font-weight:600">¿Qué equipos jugaron?</p><div class="tilde">${S.otros.map(x => `<label><input type="checkbox" name="eq" value="${h(x.id)}"${na.equipos.includes(x.id) ? ' checked' : ''}><span><b>${h(x.nombre)}</b><small>${h(x.lugar)}</small></span></label>`).join('')}</div><label for="otros">Otros que jugaron y no están en ARVET, uno por renglón<textarea id="otros" name="otros">${h(na.otros.join('\n'))}</textarea></label></div>${(S.referis || []).length ? `<div class="grupo"><p style="font-weight:600">¿Quiénes dirigieron?</p><p class="nota">Cada árbitro que tildes recibe una estrella en Referato.</p><div class="tilde">${S.referis.map(x => `<label><input type="checkbox" name="ref" value="${h(x.id)}"${(na.referis || []).includes(x.id) ? ' checked' : ''}><span><b>${h(x.nombre)}</b><small>${h(x.lugar)}</small></span></label>`).join('')}</div></div>` : ''}<div class="grupo"><p style="font-weight:600">Fotos</p><p class="nota">La primera es el flyer: se ve entero, en vertical, en el inicio y en la página de ARVET.</p><div class="fotos" id="nfotos"></div><button type="button" class="b o s" data-a="nmas">+ Subir fotos</button></div><button class="b si">Guardar</button></form></div>`;
-    const pf = () => { $('nfotos').innerHTML = fotos.map((f, i) => `<div><img src="${mini(f, 720)}" alt="Foto ${i + 1}"${i ? '' : ' class="ent"'}>${i ? '' : '<b>Flyer</b> '}${i ? `<button type="button" class="lk" data-a="nprim:${i}">Es el flyer</button> ` : ''}<button type="button" class="lk" data-a="nsaca:${i}">Sacar</button></div>`).join(''); document.querySelector('[data-a=nmas]').hidden = fotos.length >= 24; }; pf(); F.nsaca = i => { fotos.splice(+i, 1); pf(); }; F.nprim = i => { fotos.unshift(...fotos.splice(+i, 1)); pf(); };
-    F.nmas = async () => { const btn = V.btn, l = await elegir('image/*', true); if (l && l.length) await con(btn, async () => { for (const f of [...l].slice(0, 24 - fotos.length)) fotos.push(await subirFoto(f)); pf(); di('Fotos listas. Falta guardar.'); }); };
+    const pf = () => { $('nfotos').innerHTML = fotos.map((f, i) => `<div><img src="${mini(f, 720)}" alt="Foto ${i + 1}"${i ? '' : ' class="ent"'}>${i ? '' : '<b>Flyer</b> '}<button type="button" class="lk" data-a="nedita:${i}">Recortar</button> ${i ? `<button type="button" class="lk" data-a="nprim:${i}">Es el flyer</button> ` : ''}<button type="button" class="lk" data-a="nsaca:${i}">Sacar</button></div>`).join(''); document.querySelector('[data-a=nmas]').hidden = fotos.length >= 24; }; pf(); F.nsaca = i => { fotos.splice(+i, 1); pf(); }; F.nprim = i => { fotos.unshift(...fotos.splice(+i, 1)); pf(); }; F.nedita = async i => { const btn = V.btn; i = +i; await con(btn, async () => { const u = await editarSubida(fotos[i], i ? 'Recortar la foto' : 'Recortar el flyer', !!i); if (u && u !== fotos[i]) { fotos[i] = u; pf(); di('Foto lista. Falta guardar.'); } }); };
+    F.nmas = async () => { const btn = V.btn, l = await elegir('image/*', true); if (l && l.length) await con(btn, async () => { const n = await editarNuevas([...l].slice(0, 24 - fotos.length), !fotos.length); if (!n.length) return; fotos.push(...n); pf(); di(n.length > 1 ? 'Fotos listas. Falta guardar.' : 'Foto lista. Falta guardar.'); }); };
     V.nacional = f => manda('guardarNacional', { ...datos(f), id: na.id, equipos: new FormData(f).getAll('eq'), otros: $('otros').value.split('\n'), referis: (S.referis || []).length ? new FormData(f).getAll('ref') : undefined, fotos }, ['nacionales'], 'Guardado'); return; }
   if (v === 'elegir' && org) { const l = invitables(org); app.innerHTML = `<div class="col">${volver('Elegí los equipos', 'ir:org:' + org.id)}<form data-f="invitar"><div class="tilde">${l.map(x => `<label><input type="checkbox" name="eq" value="${h(x.id)}"${x.tiene ? '' : ' disabled'}><span><b>${h(x.nombre)}</b><small>${h(x.tiene ? x.lugar : 'Sin mail cargado: invitalo por WhatsApp')}</small></span></label>`).join('')}</div><button class="b si">Mandarles la invitación</button></form></div>`; return; }
   if (v === 'otro') { app.innerHTML = `<div class="col">${volver('Anotar a otro', 'atras')}<form data-f="otro">${campo('nombre', 'Nombre completo', 'required')}${campo('nac', 'Fecha de nacimiento', NAC)}${campo('dni', 'DNI o documento', DOC)}${campo('cel', 'Celular, si tiene', 'type="tel"')}<button class="b si">Anotarlo</button></form><p class="nota">Para el que no se lleva con el teléfono.</p></div>`; return; }
